@@ -649,45 +649,90 @@ class I18nService {
   String get brandFieldLabel {
     switch (language) {
       case AppLanguage.en:
-        return 'Brand (e.g. Fender, Gibson, Kramer, No-Name)';
+        return 'Brand';
       case AppLanguage.de:
-        return 'Marke (z.B. Fender, Gibson, Kramer, No-Name)';
+        return 'Marke';
       case AppLanguage.fr:
-        return 'Marque (ex. Fender, Gibson, Kramer, Sans marque)';
+        return 'Marque';
       case AppLanguage.es:
-        return 'Marca (ej. Fender, Gibson, Kramer, Genérico)';
+        return 'Marca';
       case AppLanguage.sr:
-        return 'Marka (npr. Kramer, RotmanStraus, No-Name)';
+        return 'Marka';
+    }
+  }
+
+  String get brandFieldHint {
+    switch (language) {
+      case AppLanguage.en:
+        return 'e.g. Fender, Gibson, Kramer, No-Name';
+      case AppLanguage.de:
+        return 'z.B. Fender, Gibson, Kramer, No-Name';
+      case AppLanguage.fr:
+        return 'ex. Fender, Gibson, Kramer, Sans marque';
+      case AppLanguage.es:
+        return 'ej. Fender, Gibson, Kramer, Genérico';
+      case AppLanguage.sr:
+        return 'npr. Kramer, RotmanStraus, No-Name';
     }
   }
 
   String get modelFieldLabel {
     switch (language) {
       case AppLanguage.en:
-        return 'Model (e.g. Assault FR, Strat Copy, Lead 50)';
+        return 'Model';
       case AppLanguage.de:
-        return 'Modell (z.B. Assault FR, Strat Copy, Lead 50)';
+        return 'Modell';
       case AppLanguage.fr:
-        return 'Modèle (ex. Assault FR, Strat Copy, Lead 50)';
+        return 'Modèle';
       case AppLanguage.es:
-        return 'Modelo (ej. Assault FR, Strat Copy, Lead 50)';
+        return 'Modelo';
       case AppLanguage.sr:
-        return 'Model (npr. Assault FR, Strat kopija, Lead 50)';
+        return 'Model';
+    }
+  }
+
+  String get modelFieldHint {
+    switch (language) {
+      case AppLanguage.en:
+        return 'e.g. Assault FR, Strat Copy, Lead 50';
+      case AppLanguage.de:
+        return 'z.B. Assault FR, Strat Copy, Lead 50';
+      case AppLanguage.fr:
+        return 'ex. Assault FR, Strat Copy, Lead 50';
+      case AppLanguage.es:
+        return 'ej. Assault FR, Strat Copy, Lead 50';
+      case AppLanguage.sr:
+        return 'npr. Assault FR, Strat kopija, Lead 50';
     }
   }
 
   String get subTypeFieldLabel {
     switch (language) {
       case AppLanguage.en:
-        return 'Type / Pickups (e.g. HH + Coil-Split, SSS Strat, Overdrive)';
+        return 'Type / Pickups';
       case AppLanguage.de:
-        return 'Typ / Pickups (z.B. HH + Coil-Split, SSS Strat, Overdrive)';
+        return 'Typ / Tonabnehmer';
       case AppLanguage.fr:
-        return 'Type / Micros (ex. HH + Coil-Split, SSS Strat, Overdrive)';
+        return 'Type / Micros';
       case AppLanguage.es:
-        return 'Tipo / Pastillas (ej. HH + Coil-Split, SSS Strat, Overdrive)';
+        return 'Tipo / Pastillas';
       case AppLanguage.sr:
-        return 'Tip / Magneti (npr. HH + Coil-Split, SSS Strat, Overdrive)';
+        return 'Tip / Magneti';
+    }
+  }
+
+  String get subTypeFieldHint {
+    switch (language) {
+      case AppLanguage.en:
+        return 'e.g. HH + Coil-Split, SSS Strat, Overdrive';
+      case AppLanguage.de:
+        return 'z.B. HH + Coil-Split, SSS Strat, Overdrive';
+      case AppLanguage.fr:
+        return 'ex. HH + Coil-Split, SSS Strat, Overdrive';
+      case AppLanguage.es:
+        return 'ej. HH + Coil-Split, SSS Strat, Overdrive';
+      case AppLanguage.sr:
+        return 'npr. HH + Coil-Split, SSS Strat, Overdrive';
     }
   }
 

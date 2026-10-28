@@ -482,6 +482,8 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
               Expanded(
                 child: ListView(
                   controller: scrollController,
+                  clipBehavior: Clip.none,
+                  padding: const EdgeInsets.only(top: 8, bottom: 24),
                   children: [
                     // Marka i Model
                     Row(
@@ -491,6 +493,7 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
                             controller: _brandCtrl,
                             decoration: InputDecoration(
                               labelText: i18n.brandFieldLabel,
+                              hintText: i18n.brandFieldHint,
                             ),
                           ),
                         ),
@@ -500,6 +503,7 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
                             controller: _nameCtrl,
                             decoration: InputDecoration(
                               labelText: i18n.modelFieldLabel,
+                              hintText: i18n.modelFieldHint,
                             ),
                           ),
                         ),
@@ -512,6 +516,7 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
                       controller: _subTypeCtrl,
                       decoration: InputDecoration(
                         labelText: i18n.subTypeFieldLabel,
+                        hintText: i18n.subTypeFieldHint,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -1229,6 +1234,8 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                 Expanded(
                   child: ListView(
                     controller: scrollController,
+                    clipBehavior: Clip.none,
+                    padding: const EdgeInsets.only(top: 8, bottom: 24),
                     children: [
                       // Brzi šabloni za kopije i no-name opremu
                       Text(
@@ -1280,6 +1287,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                               controller: _brandCtrl,
                               decoration: InputDecoration(
                                 labelText: i18n.brandFieldLabel,
+                                hintText: i18n.brandFieldHint,
                               ),
                             ),
                           ),
@@ -1289,6 +1297,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                               controller: _nameCtrl,
                               decoration: InputDecoration(
                                 labelText: i18n.modelFieldLabel,
+                                hintText: i18n.modelFieldHint,
                               ),
                             ),
                           ),
@@ -1334,6 +1343,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                         controller: _subTypeCtrl,
                         decoration: InputDecoration(
                           labelText: i18n.subTypeFieldLabel,
+                          hintText: i18n.subTypeFieldHint,
                         ),
                       ),
                       const SizedBox(height: 12),
