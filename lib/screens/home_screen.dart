@@ -175,6 +175,38 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: RigColors.bgSurface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: RigColors.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    LucideIcons.cpu,
+                    size: 12,
+                    color: RigColors.amberLight,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    ToneEngineService.activeConfiguredProviderLabel,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: RigColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
       body: _loadingGear
           ? const Center(child: CircularProgressIndicator())

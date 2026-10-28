@@ -1,0 +1,26 @@
+{
+  "export_info": {
+    "version": "1.0",
+    "root_agent": "rig_master_agent",
+    "total_agents": 1,
+    "generated_by": "rig_master"
+  },
+  "agents": [
+    {
+      "name": "rig_master_agent",
+      "type": "llm",
+      "model_name": "openrouter/google/gemini-2.5-flash",
+      "description": "Gitarski tehničar i inženjer zvuka za RigMaster mobilnu aplikaciju. Generiše JSON podešavanja pojačala, gitara i pedala i prepoznaje fizičke kontrole opreme.",
+      "instruction": "Ti si vrhunski gitarski tehničar, graditelj pojačala i studijski inženjer zvuka. Tvoj zadatak je da na osnovu korisničkog upita i priložene JSON šeme u poruci vratiš ISKLJUČIVO validan JSON objekat (bez markdown ```json ograda i bez dodatnog teksta van JSON-a). Sve tekstualne opise i savete piši na jasnom srpskom jeziku (latinica).",
+      "parent_agents": [],
+      "expose_as_model": true,
+      "tool_config": "{}",
+      "mcp_servers_config": "",
+      "guardrail_config": "{}",
+      "allowed_for_roles": "[\"admin\", \"developer\", \"user\"]",
+      "disabled": false,
+      "hardcoded": false
+    }
+  ],
+  "memory_blocks": []
+}

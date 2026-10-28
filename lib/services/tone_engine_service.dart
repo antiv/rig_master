@@ -8,12 +8,36 @@ import '../constants/gear_catalog.dart';
 import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
 
+const String _mateBaseUrlEnv = String.fromEnvironment(
+  'MATE_BASE_URL',
+  defaultValue: 'http://localhost:8000',
+);
+const String _matePatEnv = String.fromEnvironment('MATE_PAT');
+const String _mateTokenEnv = String.fromEnvironment('MATE_TOKEN');
+const String _mateAgentNameEnv = String.fromEnvironment(
+  'MATE_AGENT_NAME',
+  defaultValue: 'rig_master_agent',
+);
+
 const String _apiKeyAndroid = String.fromEnvironment('GEMINI_API_KEY_ANDROID');
 const String _apiKeyIos = String.fromEnvironment('GEMINI_API_KEY_IOS');
 const String _apiKeyFallback = String.fromEnvironment('GEMINI_API_KEY');
 
 /// Najnoviji Gemini Flash model alias (automatski prati najnoviju Flash verziju, npr. gemini-3.8-flash).
 const String _geminiModel = 'gemini-flash-latest';
+
+String get _activeMateToken =>
+    _matePatEnv.trim().isNotEmpty ? _matePatEnv.trim() : _mateTokenEnv.trim();
+
+String get _activeMateBaseUrl {
+  final raw = _mateBaseUrlEnv.trim().isEmpty
+      ? 'http://localhost:8000'
+      : _mateBaseUrlEnv.trim();
+  return raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
+}
+
+String get _activeMateAgent =>
+    _mateAgentNameEnv.trim().isEmpty ? 'rig_master_agent' : _mateAgentNameEnv.trim();
 
 String get _activeGeminiApiKey {
   if (!kIsWeb) {
@@ -45,7 +69,22 @@ enum _AmpArchitecture {
 /// Servis koji na osnovu korisnikove opreme, režima glasnoće i željene pesme bira optimalnu
 /// gitaru, pojačalo i pedale, određuje Gain-Staging strategiju, redosled povezivanja
 /// (Signal Chain) i precizne vrednosti svih potenciometara po sekcijama pesme.
+///
+/// Kaskada AI provajdera (za sve AI opcije u aplikaciji):
+/// 1. **MATE platforma** (ako je podešen `MATE_PAT` ili `MATE_TOKEN` u `.env`)
+/// 2. **Gemini API (`gemini-flash-latest`)** (ako MATE nije podešen ili vrati grešku, a postoji `GEMINI_API_KEY*`)
+/// 3. **Lokalni deterministički algoritam** (uvek dostupan offline backup bez API ključeva)
 class ToneEngineService {
+  static String get activeConfiguredProviderLabel {
+    if (_activeMateToken.isNotEmpty) {
+      return 'MATE AI ($_activeMateAgent)';
+    }
+    if (_activeGeminiApiKey.isNotEmpty) {
+      return 'Gemini AI ($_geminiModel)';
+    }
+    return 'Lokalni Engine (Offline)';
+  }
+
   Future<SongRigPreset> generatePreset({
     required String songQuery,
     required List<GearItem> availableGear,
@@ -64,22 +103,14 @@ class ToneEngineService {
       );
     }
 
-    final apiKey = _activeGeminiApiKey;
-    if (apiKey.isNotEmpty) {
-      try {
-        final aiPreset = await _generateWithGemini(
-          apiKey: apiKey,
-          songQuery: songQuery,
-          guitars: guitars,
-          amps: amps,
-          pedals: pedals,
-          environment: environment,
-        );
-        if (aiPreset != null) return aiPreset;
-      } catch (e) {
-        debugPrint('Gemini ToneEngine fallback na lokalni algoritam: $e');
-      }
-    }
+    final aiPreset = await _generateWithLlmCascade(
+      songQuery: songQuery,
+      guitars: guitars,
+      amps: amps,
+      pedals: pedals,
+      environment: environment,
+    );
+    if (aiPreset != null) return aiPreset;
 
     return buildAlgorithmicPreset(
       songQuery: songQuery,
@@ -90,8 +121,171 @@ class ToneEngineService {
     );
   }
 
-  Future<SongRigPreset?> _generateWithGemini({
+  /// Jedinstveni poziv ka aktivnom LLM-u po prioritetu:
+  /// 1) MATE (`/v1/chat/completions`) -> 2) Gemini (`gemini-flash-latest`) -> null (lokalni fallback)
+  Future<({Map<String, dynamic> data, String provider})?> _callLlmStructured({
+    required String prompt,
+    required Map<String, dynamic> schema,
+  }) async {
+    // 1. Prvi prioritet: MATE platforma (ako je podešen MATE_PAT ili MATE_TOKEN)
+    final mateToken = _activeMateToken;
+    if (mateToken.isNotEmpty) {
+      try {
+        final parsed = await _callMateEndpoint(
+          token: mateToken,
+          prompt: prompt,
+          schema: schema,
+        );
+        if (parsed != null) {
+          return (data: parsed, provider: 'MATE AI');
+        }
+      } catch (e) {
+        debugPrint('MATE AI greška (prelazim na sledeći backup): $e');
+      }
+    }
+
+    // 2. Drugi prioritet: Gemini (gemini-flash-latest) ako je podešen GEMINI_API_KEY*
+    final geminiKey = _activeGeminiApiKey;
+    if (geminiKey.isNotEmpty) {
+      try {
+        final parsed = await _callGeminiEndpoint(
+          apiKey: geminiKey,
+          prompt: prompt,
+          schema: schema,
+        );
+        if (parsed != null) {
+          return (data: parsed, provider: 'Gemini AI');
+        }
+      } catch (e) {
+        debugPrint('Gemini AI greška (prelazim na lokalni algoritam): $e');
+      }
+    }
+
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> _callMateEndpoint({
+    required String token,
+    required String prompt,
+    required Map<String, dynamic> schema,
+  }) async {
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 20),
+        sendTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 60),
+      ),
+    );
+
+    // Jedinstveni session prefix sprečava mešanje sesija na MATE ADK serveru
+    final sessionTag = '[session: rig_${DateTime.now().microsecondsSinceEpoch}]';
+    final fullContent = '''
+$sessionTag
+$prompt
+
+OBAVEZAN FORMAT ODGOVORA:
+Vrati ISKLJUČIVO validan JSON objekat (bez markdown ```json blokova i bez dodatnog teksta) koji striktno prati sledeću JSON šemu:
+${jsonEncode(schema)}
+''';
+
+    final response = await dio.post<Map<String, dynamic>>(
+      '$_activeMateBaseUrl/v1/chat/completions',
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+      ),
+      data: {
+        'model': _activeMateAgent,
+        'messages': [
+          {'role': 'user', 'content': fullContent},
+        ],
+        'stream': false,
+      },
+    );
+
+    final choices = response.data?['choices'] as List<dynamic>?;
+    if (choices == null || choices.isEmpty) return null;
+    final message = choices.first['message'] as Map<String, dynamic>?;
+    final rawText = message?['content'] as String?;
+    if (rawText == null || rawText.trim().isEmpty) return null;
+
+    return _extractJsonMap(rawText);
+  }
+
+  Future<Map<String, dynamic>?> _callGeminiEndpoint({
     required String apiKey,
+    required String prompt,
+    required Map<String, dynamic> schema,
+  }) async {
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 20),
+        sendTimeout: const Duration(seconds: 25),
+        receiveTimeout: const Duration(seconds: 40),
+      ),
+    );
+
+    final headers = <String, String>{};
+    if (!kIsWeb) {
+      if (Platform.isIOS) {
+        headers['X-Ios-Bundle-Identifier'] = 'rs.antonijevic.invoice2ips';
+      } else if (Platform.isAndroid) {
+        headers['X-Android-Package'] = 'rs.antonijevic.invoice2ips';
+        headers['X-Android-Cert'] =
+            '86262C6ACC0D30A1B6B45375D520F8CA5E409794';
+      }
+    }
+
+    final response = await dio.post<Map<String, dynamic>>(
+      'https://generativelanguage.googleapis.com/v1beta/models/$_geminiModel:generateContent',
+      queryParameters: {'key': apiKey},
+      options: Options(headers: headers),
+      data: {
+        'contents': [
+          {
+            'parts': [
+              {'text': prompt}
+            ]
+          }
+        ],
+        'generationConfig': {
+          'responseMimeType': 'application/json',
+          'responseSchema': schema,
+        },
+      },
+    );
+
+    final candidates = response.data?['candidates'] as List<dynamic>?;
+    if (candidates == null || candidates.isEmpty) return null;
+    final parts =
+        candidates.first['content']?['parts'] as List<dynamic>? ?? const [];
+    if (parts.isEmpty) return null;
+    final rawText = parts.first['text'] as String?;
+    if (rawText == null || rawText.trim().isEmpty) return null;
+
+    return _extractJsonMap(rawText);
+  }
+
+  Map<String, dynamic>? _extractJsonMap(String raw) {
+    var cleaned = raw.trim();
+    if (cleaned.startsWith('```')) {
+      cleaned = cleaned
+          .replaceFirst(RegExp(r'^```[a-zA-Z]*\s*'), '')
+          .replaceFirst(RegExp(r'\s*```$'), '')
+          .trim();
+    }
+    final start = cleaned.indexOf('{');
+    final end = cleaned.lastIndexOf('}');
+    if (start != -1 && end != -1 && end > start) {
+      cleaned = cleaned.substring(start, end + 1);
+    }
+    final decoded = jsonDecode(cleaned);
+    return decoded is Map<String, dynamic> ? decoded : null;
+  }
+
+  Future<SongRigPreset?> _generateWithLlmCascade({
     required String songQuery,
     required List<GearItem> guitars,
     required List<GearItem> amps,
@@ -130,53 +324,13 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
 6. Sve opise (`whyThisGear`, `gainStagingStrategy`, `playingTips`, `description`, `tip`) piši na jasnom srpskom jeziku (latinica).
 ''';
 
-    final dio = Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 20),
-        sendTimeout: const Duration(seconds: 25),
-        receiveTimeout: const Duration(seconds: 40),
-      ),
+    final llmResult = await _callLlmStructured(
+      prompt: prompt,
+      schema: _geminiResponseSchema,
     );
+    if (llmResult == null) return null;
 
-    final headers = <String, String>{};
-    if (!kIsWeb) {
-      if (Platform.isIOS) {
-        headers['X-Ios-Bundle-Identifier'] = 'rs.antonijevic.invoice2ips';
-      } else if (Platform.isAndroid) {
-        headers['X-Android-Package'] = 'rs.antonijevic.invoice2ips';
-        headers['X-Android-Cert'] =
-            '86262C6ACC0D30A1B6B45375D520F8CA5E409794';
-      }
-    }
-
-    final response = await dio.post<Map<String, dynamic>>(
-      'https://generativelanguage.googleapis.com/v1beta/models/$_geminiModel:generateContent',
-      queryParameters: {'key': apiKey},
-      options: Options(headers: headers),
-      data: {
-        'contents': [
-          {
-            'parts': [
-              {'text': prompt}
-            ]
-          }
-        ],
-        'generationConfig': {
-          'responseMimeType': 'application/json',
-          'responseSchema': _geminiResponseSchema,
-        },
-      },
-    );
-
-    final candidates = response.data?['candidates'] as List<dynamic>?;
-    if (candidates == null || candidates.isEmpty) return null;
-    final parts =
-        candidates.first['content']?['parts'] as List<dynamic>? ?? const [];
-    if (parts.isEmpty) return null;
-    final rawText = parts.first['text'] as String?;
-    if (rawText == null || rawText.trim().isEmpty) return null;
-
-    final parsed = jsonDecode(rawText) as Map<String, dynamic>;
+    final parsed = llmResult.data;
     final sectionsRaw = parsed['sections'] as List<dynamic>? ?? const [];
     if (sectionsRaw.isEmpty) return null;
 
@@ -199,6 +353,7 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
       createdAt: DateTime.now(),
       playingEnvironment: environment,
       isAiGenerated: true,
+      aiProvider: llmResult.provider,
     );
   }
 
@@ -1074,10 +1229,8 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
       throw Exception('Unesi naziv marke i modela (npr. Kramer Assault FR).');
     }
 
-    final apiKey = _activeGeminiApiKey;
-    if (apiKey.isNotEmpty) {
-      try {
-        final prompt = '''
+    final llmResult = await _callLlmStructured(
+      prompt: '''
 Ti si stručnjak za gitarsku opremu, električne gitare, pojačala i efekt pedale.
 Korisnik unosi sledeći komad opreme u kategoriji "${category.labelSr}": "$trimmed".
 (Napomena: korisnik možda napravi slovnu grešku, npr. "Kramer assalut fl" -> prepoznaj da je to "Kramer Assault FR", ili ako unese kopiju poput "RotmanStraus Strat", prepoznaj da je to "Single-Coil (SSS) Stratocaster kopija").
@@ -1093,78 +1246,29 @@ ZADATAK:
    - Za preklopnik magneta ili kanala koristi `type: "selector"` i navedi stvarne pozicije u `options` (npr. `["Bridge", "Bridge + Neck", "Neck"]`).
    - Ako gitara ima Push/Pull Coil-Split (Coil Tap), obavezno dodaj kontrolu `id: "coil_split"`, `label: "Coil-Split (Push/Pull)"`, `type: "switchToggle"`, `options: ["Humbucker (Uvučen)", "Single-Coil (Izvučen)"]`.
    - Za sve rotacione potenciometre koristi `type: "knob"` (npr. `Bridge Vol`, `Neck Vol`, `Master Tone`, `Gain`, `Bass`, `Middle`, `Treble`, `Drive`, `Level`...).
-''';
+''',
+      schema: _geminiGearIdentifySchema,
+    );
 
-        final dio = Dio(
-          BaseOptions(
-            connectTimeout: const Duration(seconds: 15),
-            sendTimeout: const Duration(seconds: 20),
-            receiveTimeout: const Duration(seconds: 30),
-          ),
+    if (llmResult != null) {
+      final parsed = llmResult.data;
+      final controlsRaw = parsed['controls'] as List<dynamic>? ?? const [];
+      final controls = controlsRaw
+          .map((c) => GearControlSpec.fromJson(c as Map<String, dynamic>))
+          .toList();
+
+      if (controls.isNotEmpty) {
+        return GearItem(
+          id: 'custom_ai_${DateTime.now().millisecondsSinceEpoch}',
+          brand: parsed['brand'] as String? ?? '',
+          name: parsed['name'] as String? ?? trimmed,
+          category: category,
+          subType: parsed['subType'] as String? ?? category.labelSr,
+          description: parsed['description'] as String? ??
+              '${llmResult.provider} prepoznate specifikacije i kontrole uređaja.',
+          controls: controls,
+          isCustom: true,
         );
-
-        final headers = <String, String>{};
-        if (!kIsWeb) {
-          if (Platform.isIOS) {
-            headers['X-Ios-Bundle-Identifier'] = 'rs.antonijevic.invoice2ips';
-          } else if (Platform.isAndroid) {
-            headers['X-Android-Package'] = 'rs.antonijevic.invoice2ips';
-            headers['X-Android-Cert'] =
-                '86262C6ACC0D30A1B6B45375D520F8CA5E409794';
-          }
-        }
-
-        final response = await dio.post<Map<String, dynamic>>(
-          'https://generativelanguage.googleapis.com/v1beta/models/$_geminiModel:generateContent',
-          queryParameters: {'key': apiKey},
-          options: Options(headers: headers),
-          data: {
-            'contents': [
-              {
-                'parts': [
-                  {'text': prompt}
-                ]
-              }
-            ],
-            'generationConfig': {
-              'responseMimeType': 'application/json',
-              'responseSchema': _geminiGearIdentifySchema,
-            },
-          },
-        );
-
-        final candidates = response.data?['candidates'] as List<dynamic>?;
-        final parts = candidates?.firstOrNull?['content']?['parts']
-                as List<dynamic>? ??
-            const [];
-        final rawText = parts.firstOrNull?['text'] as String?;
-        if (rawText != null && rawText.trim().isNotEmpty) {
-          final parsed = jsonDecode(rawText) as Map<String, dynamic>;
-          final controlsRaw =
-              parsed['controls'] as List<dynamic>? ?? const [];
-          final controls = controlsRaw
-              .map(
-                (c) =>
-                    GearControlSpec.fromJson(c as Map<String, dynamic>),
-              )
-              .toList();
-
-          if (controls.isNotEmpty) {
-            return GearItem(
-              id: 'custom_ai_${DateTime.now().millisecondsSinceEpoch}',
-              brand: parsed['brand'] as String? ?? '',
-              name: parsed['name'] as String? ?? trimmed,
-              category: category,
-              subType: parsed['subType'] as String? ?? category.labelSr,
-              description: parsed['description'] as String? ??
-                  'AI prepoznate specifikacije i kontrole uređaja.',
-              controls: controls,
-              isCustom: true,
-            );
-          }
-        }
-      } catch (e) {
-        debugPrint('Gemini identifyGearSpecs fallback: $e');
       }
     }
 

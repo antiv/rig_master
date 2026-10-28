@@ -216,6 +216,7 @@ class SongRigPreset {
     this.playingEnvironment = PlayingEnvironment.bedroom,
     this.gainStagingStrategy = '',
     this.isAiGenerated = true,
+    this.aiProvider = 'Lokalni Algoritam',
     this.isFavorite = false,
   });
 
@@ -232,6 +233,7 @@ class SongRigPreset {
   final PlayingEnvironment playingEnvironment;
   final String gainStagingStrategy;
   final bool isAiGenerated;
+  final String aiProvider;
   final bool isFavorite;
 
   SongRigPreset copyWith({
@@ -252,6 +254,7 @@ class SongRigPreset {
       playingEnvironment: playingEnvironment ?? this.playingEnvironment,
       gainStagingStrategy: gainStagingStrategy,
       isAiGenerated: isAiGenerated,
+      aiProvider: aiProvider,
       isFavorite: isFavorite ?? this.isFavorite,
     );
   }
@@ -270,10 +273,12 @@ class SongRigPreset {
         'playingEnvironment': playingEnvironment.name,
         'gainStagingStrategy': gainStagingStrategy,
         'isAiGenerated': isAiGenerated,
+        'aiProvider': aiProvider,
         'isFavorite': isFavorite,
       };
 
   factory SongRigPreset.fromJson(Map<String, dynamic> json) {
+    final isAi = json['isAiGenerated'] as bool? ?? true;
     return SongRigPreset(
       id: json['id'] as String? ?? '',
       songTitle: json['songTitle'] as String? ?? '',
@@ -297,7 +302,9 @@ class SongRigPreset {
         orElse: () => PlayingEnvironment.bedroom,
       ),
       gainStagingStrategy: json['gainStagingStrategy'] as String? ?? '',
-      isAiGenerated: json['isAiGenerated'] as bool? ?? true,
+      isAiGenerated: isAi,
+      aiProvider: json['aiProvider'] as String? ??
+          (isAi ? 'AI + Rig Match' : 'Lokalni Algoritam'),
       isFavorite: json['isFavorite'] as bool? ?? false,
     );
   }

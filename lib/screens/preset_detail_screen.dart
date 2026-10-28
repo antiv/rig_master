@@ -255,7 +255,11 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
                   border: Border.all(color: RigColors.border),
                 ),
                 child: Text(
-                  preset.isAiGenerated ? 'AI + Rig Match' : 'Algoritamski Rig',
+                  preset.aiProvider.isNotEmpty
+                      ? preset.aiProvider
+                      : (preset.isAiGenerated
+                          ? 'AI + Rig Match'
+                          : 'Lokalni Algoritam'),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
