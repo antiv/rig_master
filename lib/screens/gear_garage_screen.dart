@@ -527,22 +527,30 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
 
                     // KONTROLE
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          i18n.controlsSectionTitle,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: RigColors.amber,
-                            letterSpacing: 0.6,
+                        Expanded(
+                          child: Text(
+                            i18n.controlsSectionTitle,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: RigColors.amber,
+                              letterSpacing: 0.6,
+                            ),
                           ),
                         ),
-                        TextButton.icon(
+                        const SizedBox(width: 8),
+                        FilledButton.tonalIcon(
                           onPressed: _addControl,
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                          ),
                           icon: const Icon(LucideIcons.plus, size: 14),
                           label: Text(
-                            i18n.addControlBtn,
+                            i18n.addBtn,
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -558,6 +566,27 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
                       _buildControlEditCard(i),
                       const SizedBox(height: 10),
                     ],
+
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _addControl,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          foregroundColor: RigColors.amberLight,
+                          side: const BorderSide(color: RigColors.border),
+                        ),
+                        icon: const Icon(LucideIcons.plus, size: 16),
+                        label: Text(
+                          i18n.addControlBtn,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
 
                     const SizedBox(height: 20),
                     SizedBox(
@@ -603,7 +632,6 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
           Row(
             children: [
               Expanded(
-                flex: 3,
                 child: TextField(
                   controller: ctrl.labelCtrl,
                   decoration: InputDecoration(
@@ -616,70 +644,74 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: DropdownButtonFormField<ControlType>(
-                  initialValue: ctrl.type,
-                  decoration: InputDecoration(
-                    labelText: i18n.controlTypeLabel,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
-                    ),
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: ControlType.knob,
-                      child: Text(
-                        i18n.controlTypeKnob,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    DropdownMenuItem(
-                      value: ControlType.selector,
-                      child: Text(
-                        i18n.controlTypeSelector,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    DropdownMenuItem(
-                      value: ControlType.switchToggle,
-                      child: Text(
-                        i18n.controlTypeSwitch,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ],
-                  onChanged: (val) {
-                    if (val == null) return;
-                    setState(() {
-                      ctrl.type = val;
-                      if (val != ControlType.knob &&
-                          ctrl.optionsCtrl.text.trim().isEmpty) {
-                        ctrl.optionsCtrl.text = val == ControlType.selector
-                            ? 'Clean, Crunch, Lead'
-                            : 'Off, On';
-                      }
-                    });
-                  },
-                ),
-              ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               IconButton(
                 onPressed: () => _removeControl(index),
                 tooltip: 'Obriši kontrolu',
                 icon: const Icon(
                   LucideIcons.trash2,
-                  size: 16,
+                  size: 18,
                   color: RigColors.textMuted,
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<ControlType>(
+            isExpanded: true,
+            initialValue: ctrl.type,
+            decoration: InputDecoration(
+              labelText: i18n.controlTypeLabel,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 8,
+              ),
+            ),
+            items: [
+              DropdownMenuItem(
+                value: ControlType.knob,
+                child: Text(
+                  i18n.controlTypeKnob,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+              DropdownMenuItem(
+                value: ControlType.selector,
+                child: Text(
+                  i18n.controlTypeSelector,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+              DropdownMenuItem(
+                value: ControlType.switchToggle,
+                child: Text(
+                  i18n.controlTypeSwitch,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+            ],
+            onChanged: (val) {
+              if (val == null) return;
+              setState(() {
+                ctrl.type = val;
+                if (val != ControlType.knob &&
+                    ctrl.optionsCtrl.text.trim().isEmpty) {
+                  ctrl.optionsCtrl.text = val == ControlType.selector
+                      ? 'Clean, Crunch, Lead'
+                      : 'Off, On';
+                }
+              });
+            },
+          ),
           if (ctrl.type != ControlType.knob) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             TextField(
               controller: ctrl.optionsCtrl,
               decoration: InputDecoration(
