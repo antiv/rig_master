@@ -20,6 +20,46 @@ enum SignalPlacement {
   }
 }
 
+/// Akustični kontekst i režim glasnoće u kom gitarista svira.
+enum PlayingEnvironment {
+  bedroom,
+  stageBand,
+  studioHeadphones;
+
+  String get shortLabelSr {
+    switch (this) {
+      case PlayingEnvironment.bedroom:
+        return 'Soba (Tiho)';
+      case PlayingEnvironment.stageBand:
+        return 'Bina / Bend';
+      case PlayingEnvironment.studioHeadphones:
+        return 'Slušalice / Studio';
+    }
+  }
+
+  String get fullTitleSr {
+    switch (this) {
+      case PlayingEnvironment.bedroom:
+        return 'Sobno vežbanje (Tiho)';
+      case PlayingEnvironment.stageBand:
+        return 'Proba sa bendom / Bina (Glasno)';
+      case PlayingEnvironment.studioHeadphones:
+        return 'Slušalice / Studijski monitoring';
+    }
+  }
+
+  String get acousticGuideSr {
+    switch (this) {
+      case PlayingEnvironment.bedroom:
+        return 'Sobna glasnoća: Niži Master Volume (ili atenuator na 0.5W), veći oslonac na preamp/pedale za saturaciju i prilagođen EQ prema Fletcher-Munson krivoj kako ton ne bi bio tanak na maloj glasnoći.';
+      case PlayingEnvironment.stageBand:
+        return 'Bina / Bend: Viši Master Volume za prirodnu kompresiju izlaznog stepena (50W/100W), pojačani srednji tonovi (Mid 6.5–8.0), blago niži Gain i kontrolisan bas kako se gitara ne bi sudarala sa bas gitarom i bubnjem.';
+      case PlayingEnvironment.studioHeadphones:
+        return 'Slušalice / Studio: Izbalansiran studijski EQ, umeren Presence i Treble kako bi se izbegao zamor ušiju, uz izraženiju prostornu sliku (Delay i Reverb).';
+    }
+  }
+}
+
 /// Konkretna vrednost jednog potenciometra ili prekidača za zadati deo pesme.
 class ControlSetting {
   const ControlSetting({
@@ -173,6 +213,8 @@ class SongRigPreset {
     required this.signalChain,
     required this.sections,
     required this.createdAt,
+    this.playingEnvironment = PlayingEnvironment.bedroom,
+    this.gainStagingStrategy = '',
     this.isAiGenerated = true,
     this.isFavorite = false,
   });
@@ -187,10 +229,15 @@ class SongRigPreset {
   final List<String> signalChain;
   final List<SongSectionPreset> sections;
   final DateTime createdAt;
+  final PlayingEnvironment playingEnvironment;
+  final String gainStagingStrategy;
   final bool isAiGenerated;
   final bool isFavorite;
 
-  SongRigPreset copyWith({bool? isFavorite}) {
+  SongRigPreset copyWith({
+    bool? isFavorite,
+    PlayingEnvironment? playingEnvironment,
+  }) {
     return SongRigPreset(
       id: id,
       songTitle: songTitle,
@@ -202,6 +249,8 @@ class SongRigPreset {
       signalChain: signalChain,
       sections: sections,
       createdAt: createdAt,
+      playingEnvironment: playingEnvironment ?? this.playingEnvironment,
+      gainStagingStrategy: gainStagingStrategy,
       isAiGenerated: isAiGenerated,
       isFavorite: isFavorite ?? this.isFavorite,
     );
@@ -218,6 +267,8 @@ class SongRigPreset {
         'signalChain': signalChain,
         'sections': sections.map((s) => s.toJson()).toList(),
         'createdAt': createdAt.toIso8601String(),
+        'playingEnvironment': playingEnvironment.name,
+        'gainStagingStrategy': gainStagingStrategy,
         'isAiGenerated': isAiGenerated,
         'isFavorite': isFavorite,
       };
@@ -241,6 +292,11 @@ class SongRigPreset {
           const [],
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
+      playingEnvironment: PlayingEnvironment.values.firstWhere(
+        (e) => e.name == json['playingEnvironment'],
+        orElse: () => PlayingEnvironment.bedroom,
+      ),
+      gainStagingStrategy: json['gainStagingStrategy'] as String? ?? '',
       isAiGenerated: json['isAiGenerated'] as bool? ?? true,
       isFavorite: json['isFavorite'] as bool? ?? false,
     );

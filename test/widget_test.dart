@@ -52,11 +52,47 @@ void main() {
       final restored = SongRigPreset.fromJson(json);
 
       expect(restored.songTitle, preset.songTitle);
+      expect(restored.playingEnvironment, preset.playingEnvironment);
+      expect(restored.gainStagingStrategy, isNotEmpty);
       expect(restored.sections.length, preset.sections.length);
       expect(
         restored.sections.first.ampSetup.settings.length,
         preset.sections.first.ampSetup.settings.length,
       );
+    });
+
+    test('Gain-Staging: koristi Tight Boost (nizak Drive, visok Level) ispred High-Gain pojačala i prilagođava Master/Power za Sobu vs Binu', () {
+      final bedroomPreset = engine.buildAlgorithmicPreset(
+        songQuery: 'Metallica - Master of Puppets',
+        guitars: guitars,
+        amps: amps,
+        pedals: pedals,
+        environment: PlayingEnvironment.bedroom,
+      );
+      final stagePreset = engine.buildAlgorithmicPreset(
+        songQuery: 'Metallica - Master of Puppets',
+        guitars: guitars,
+        amps: amps,
+        pedals: pedals,
+        environment: PlayingEnvironment.stageBand,
+      );
+
+      final bedroomMaster = bedroomPreset.sections[1].ampSetup.settings
+          .firstWhere((s) => s.controlId.contains('master'));
+      final stageMaster = stagePreset.sections[1].ampSetup.settings
+          .firstWhere((s) => s.controlId.contains('master'));
+
+      expect(stageMaster.numericValue, greaterThan(bedroomMaster.numericValue));
+
+      // Na Boss Katana / High-Gain pojačalu TS9 u solu radi kao Tight Boost (Drive <= 3.0, Level >= 8.0)
+      final soloDrivePedal = stagePreset.sections[2].pedalSetups.first;
+      final driveKnob = soloDrivePedal.settings
+          .firstWhere((s) => s.controlId.contains('drive') || s.controlId.contains('dist'));
+      final levelKnob = soloDrivePedal.settings
+          .firstWhere((s) => s.controlId.contains('level'));
+
+      expect(driveKnob.numericValue, lessThanOrEqualTo(3.0));
+      expect(levelKnob.numericValue, greaterThanOrEqualTo(8.0));
     });
   });
 }

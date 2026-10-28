@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -6,16 +7,48 @@ import 'package:flutter/foundation.dart';
 import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
 
-const String _geminiApiKey = String.fromEnvironment('GEMINI_API_KEY');
-const String _geminiModel = 'gemini-2.5-flash';
+const String _apiKeyAndroid = String.fromEnvironment('GEMINI_API_KEY_ANDROID');
+const String _apiKeyIos = String.fromEnvironment('GEMINI_API_KEY_IOS');
+const String _apiKeyFallback = String.fromEnvironment('GEMINI_API_KEY');
 
-/// Servis koji na osnovu korisnikove opreme i željene pesme bira optimalnu
-/// gitaru, pojačalo i pedale, određuje redosled povezivanja (Signal Chain)
-/// i precizne vrednosti svih potenciometara po sekcijama pesme.
+/// Najnoviji Gemini Flash model alias (automatski prati najnoviju Flash verziju, npr. gemini-3.8-flash).
+const String _geminiModel = 'gemini-flash-latest';
+
+String get _activeGeminiApiKey {
+  if (!kIsWeb) {
+    if (Platform.isAndroid && _apiKeyAndroid.isNotEmpty) {
+      return _apiKeyAndroid;
+    }
+    if (Platform.isIOS && _apiKeyIos.isNotEmpty) {
+      return _apiKeyIos;
+    }
+  }
+  return _apiKeyFallback;
+}
+
+/// Tip arhitekture pojačala radi pravilne interakcije sa drajv i efekt pedalama.
+enum _AmpArchitecture {
+  /// Jednokanalna čista pojačala bez high-gain preampa (npr. Fender Twin Reverb, Blues Junior).
+  /// Glavni drajv za rock/metal mora doći iz Distortion/Overdrive/Fuzz pedale.
+  cleanPedalPlatform,
+
+  /// Britanska crunch / polulampaška pojačala (npr. Vox AC30, Marshall Plexi/JCM800).
+  /// Najbolje rade kada se njihov prirodni crunch gurne Overdrive (Clean Boost) pedalom.
+  crunchTube,
+
+  /// Višekanalna high-gain ili modeling pojačala (npr. Boss Katana, Marshall DSL, Mesa, Peavey 6505, Orange).
+  /// Glavni ritam drajv dolazi iz pojačala, a Overdrive pedala ispred služi kao Tight Clean Boost (Drive 1–2, Level 8–9).
+  multiChannelOrModeling,
+}
+
+/// Servis koji na osnovu korisnikove opreme, režima glasnoće i željene pesme bira optimalnu
+/// gitaru, pojačalo i pedale, određuje Gain-Staging strategiju, redosled povezivanja
+/// (Signal Chain) i precizne vrednosti svih potenciometara po sekcijama pesme.
 class ToneEngineService {
   Future<SongRigPreset> generatePreset({
     required String songQuery,
     required List<GearItem> availableGear,
+    PlayingEnvironment environment = PlayingEnvironment.bedroom,
   }) async {
     final guitars =
         availableGear.where((g) => g.category == GearCategory.guitar).toList();
@@ -30,14 +63,16 @@ class ToneEngineService {
       );
     }
 
-    // Pokušaj AI generisanje ako postoji API ključ
-    if (_geminiApiKey.isNotEmpty) {
+    final apiKey = _activeGeminiApiKey;
+    if (apiKey.isNotEmpty) {
       try {
         final aiPreset = await _generateWithGemini(
+          apiKey: apiKey,
           songQuery: songQuery,
           guitars: guitars,
           amps: amps,
           pedals: pedals,
+          environment: environment,
         );
         if (aiPreset != null) return aiPreset;
       } catch (e) {
@@ -45,20 +80,22 @@ class ToneEngineService {
       }
     }
 
-    // Deterministički / algoritamski proračun na osnovu raspoložive opreme i profila pesme
     return buildAlgorithmicPreset(
       songQuery: songQuery,
       guitars: guitars,
       amps: amps,
       pedals: pedals,
+      environment: environment,
     );
   }
 
   Future<SongRigPreset?> _generateWithGemini({
+    required String apiKey,
     required String songQuery,
     required List<GearItem> guitars,
     required List<GearItem> amps,
     required List<GearItem> pedals,
+    required PlayingEnvironment environment,
   }) async {
     final gearManifest = {
       'guitars': guitars.map((g) => g.toJson()).toList(),
@@ -69,19 +106,26 @@ class ToneEngineService {
     final prompt = '''
 Ti si vrhunski gitarski tehničar i studijski inženjer zvuka.
 Korisnik želi da odsvira pesmu / dobije zvuk: "$songQuery".
+Režim glasnoće i okruženje u kom korisnik svira: "${environment.fullTitleSr}" (${environment.acousticGuideSr}).
 
-Korisnik poseduje ISKLJUČIVO sledeću opremu (JSON sa tačnim kontrolama svakog uređaja):
+Korisnik poseduje ISKLJUČIVO sledeću opremu (JSON sa tačnim fizičkim kontrolama svakog uređaja):
 ${jsonEncode(gearManifest)}
 
-ZADATAK:
-1. Izaberi NAJBOLJU gitaru i NAJBOLJE pojačalo iz korisnikove liste za ovu pesmu.
-2. Izaberi pedale iz korisnikove liste koje doprinose ovom zvuku (ako korisnik ima odgovarajuće pedale).
-3. Za svaku izabranu opremu koristi ISKLJUČIVO njene stvarne kontrole (`controls` lista tog uređaja).
+OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
+1. Izaberi NAJBOLJU gitaru i NAJBOLJE pojačalo iz korisnikove liste za ovu pesmu, kao i odgovarajuće pedale.
+2. Za svaku izabranu opremu koristi ISKLJUČIVO njene stvarne kontrole (`controls` lista tog uređaja):
    - Za `knob` tip kontrole: daj `numericValue` od 0.0 do 10.0 (korak 0.5).
    - Za `selector` ili `switchToggle` tip kontrole: u `selectedOption` upiši jednu od ponuđenih opcija iz `options` tog uređaja.
-4. Kreiraj 2 ili 3 sekcije pesme (npr. "Clean / Uvod", "Ritam / Riff", "Lead / Solo") prilagođene konkretnoj pesmi.
-   - U svakoj sekciji navedi koje pedale su upaljene (`isActive: true`), a koje ugašene (`isActive: false`), i kako se menja magnet ili Volume na gitari.
-5. Sve opise (`whyThisGear`, `playingTips`, `description`, `tip`) piši na jasnom srpskom jeziku (latinica).
+3. INTERAKCIJA POJAČALA I DRAJV PEDALA (Gain-Staging):
+   - Ako izabrano pojačalo ima sopstveni Crunch / Lead / High-Gain / Brown kanal (npr. Boss Katana, Marshall DSL/JCM800, Mesa, Peavey 6505, Orange, Blackstar), glavni ritam drajv pravi na pojačalu, a Overdrive pedalu (npr. Tube Screamer TS9, SD-1, Klon) koristi kao TIGHT CLEAN BOOST ispred pojačala (`Drive: 1.0–2.5`, `Level: 8.0–9.5`, `Tone: 6.0–7.0`) za zatezanje basova i solo fokus.
+   - Ako izabrano pojačalo NEMA high-gain kanal (npr. Fender Twin Reverb, Blues Junior), drži pojačalo na Clean / Edge-of-Breakup, a glavnu distorziju/fuz dobij iz Distortion/Fuzz/Overdrive pedale (`Distortion/Drive/Sustain: 6.5–8.5`).
+   - Vremenske efekte (Delay, Reverb) stavi u `fxLoop` ako pojačalo koristi svoj drajv, ili u `frontOfAmp` ako je pojačalo čisto.
+4. PRILAGOĐAVANJE REŽIMU GLASNOĆE ("${environment.shortLabelSr}"):
+   - Za "Soba (Tiho)": postavi niži Master Volume (npr. 2.5–4.0) i ako pojačalo ima Power Control/Attenuator (npr. Boss Katana) izaberi `0.5W`. Blago kompenzuj Bass i Treble za tiho slušanje.
+   - Za "Bina / Bend": postavi viši Master Volume (6.5–8.0) i `50W` ili `100W`, pojačaj srednje tonove (`Middle: 6.5–8.0`), blago spusti Gain za bolju definiciju i smanji Bass da se ne sudara sa basistom.
+   - Za "Slušalice / Studio": postavi umeren Presence/Treble (4.5–5.5) da ne para uši na slušalicama i obogati prostornu sliku (Delay/Reverb).
+5. Kreiraj 3 sekcije pesme (npr. "Clean / Uvod", "Ritam / Riff", "Lead / Solo") prilagođene konkretnoj pesmi.
+6. Sve opise (`whyThisGear`, `gainStagingStrategy`, `playingTips`, `description`, `tip`) piši na jasnom srpskom jeziku (latinica).
 ''';
 
     final dio = Dio(
@@ -92,9 +136,21 @@ ZADATAK:
       ),
     );
 
+    final headers = <String, String>{};
+    if (!kIsWeb) {
+      if (Platform.isIOS) {
+        headers['X-Ios-Bundle-Identifier'] = 'rs.antonijevic.invoice2ips';
+      } else if (Platform.isAndroid) {
+        headers['X-Android-Package'] = 'rs.antonijevic.invoice2ips';
+        headers['X-Android-Cert'] =
+            '86262C6ACC0D30A1B6B45375D520F8CA5E409794';
+      }
+    }
+
     final response = await dio.post<Map<String, dynamic>>(
       'https://generativelanguage.googleapis.com/v1beta/models/$_geminiModel:generateContent',
-      queryParameters: {'key': _geminiApiKey},
+      queryParameters: {'key': apiKey},
+      options: Options(headers: headers),
       data: {
         'contents': [
           {
@@ -129,6 +185,7 @@ ZADATAK:
       genreOrVibe: parsed['genreOrVibe'] as String? ?? 'Rock',
       tuning: parsed['tuning'] as String? ?? 'E Standard (EADGBE)',
       whyThisGear: parsed['whyThisGear'] as String? ?? '',
+      gainStagingStrategy: parsed['gainStagingStrategy'] as String? ?? '',
       playingTips: parsed['playingTips'] as String? ?? '',
       signalChain: (parsed['signalChain'] as List<dynamic>?)
               ?.map((e) => e.toString())
@@ -138,36 +195,42 @@ ZADATAK:
           .map((s) => SongSectionPreset.fromJson(s as Map<String, dynamic>))
           .toList(),
       createdAt: DateTime.now(),
+      playingEnvironment: environment,
       isAiGenerated: true,
     );
   }
 
-  /// Deterministički generator tona koji mapira karakteristike pesme/žanra
-  /// na stvarne potenciometre i prekidače opreme koju korisnik poseduje.
+  /// Deterministički generator tona koji mapira karakteristike pesme/žanra,
+  /// arhitekturu pojačala (Clean Pedal-Platform vs High-Gain/Crunch) i režim
+  /// glasnoće (Soba / Bina / Studio) na stvarne potenciometre korisnikove opreme.
   SongRigPreset buildAlgorithmicPreset({
     required String songQuery,
     required List<GearItem> guitars,
     required List<GearItem> amps,
     required List<GearItem> pedals,
+    PlayingEnvironment environment = PlayingEnvironment.bedroom,
   }) {
     final profile = _analyzeSongProfile(songQuery);
 
     // 1. Izbor gitare: Humbucker za High-Gain/Hard Rock/Metal, Single-Coil za Clean/Funk/Strat Blues
     final chosenGuitar = _selectBestGuitar(guitars, profile.prefersHumbucker);
 
-    // 2. Izbor pojačala
+    // 2. Izbor pojačala i klasifikacija njegove arhitekture
     final chosenAmp = _selectBestAmp(amps, profile);
+    final ampArch = _classifyAmpArchitecture(chosenAmp);
 
-    // 3. Izbor pedala iz kolekcije korisnika
-    final chosenPedals = _selectBestPedals(pedals, profile);
+    // 3. Izbor pedala iz kolekcije korisnika u skladu sa arhitekturom pojačala
+    final chosenPedals = _selectBestPedals(pedals, profile, ampArch);
 
-    // 4. Sklapanje Signal Chain niza
+    // 4. Sklapanje Signal Chain niza (FX Loop za Delay/Reverb kada pojačalo radi u Crunch/Lead režimu)
+    final useFxLoopForTimeEffects =
+        ampArch != _AmpArchitecture.cleanPedalPlatform;
     final frontPedals = chosenPedals
-        .where((p) => !_isTimeBasedPedal(p))
+        .where((p) => !(useFxLoopForTimeEffects && _isTimeBasedPedal(p)))
         .map((p) => p.fullName)
         .toList();
     final loopPedals = chosenPedals
-        .where(_isTimeBasedPedal)
+        .where((p) => useFxLoopForTimeEffects && _isTimeBasedPedal(p))
         .map((p) => '${p.fullName} (FX Loop)')
         .toList();
 
@@ -185,33 +248,47 @@ ZADATAK:
         description: profile.section1Desc,
         guitar: chosenGuitar,
         amp: chosenAmp,
+        ampArch: ampArch,
         pedals: chosenPedals,
         stage: _ToneStage.cleanOrIntro,
         profile: profile,
+        environment: environment,
       ),
       _buildSection(
         sectionName: profile.section2Title,
         description: profile.section2Desc,
         guitar: chosenGuitar,
         amp: chosenAmp,
+        ampArch: ampArch,
         pedals: chosenPedals,
         stage: _ToneStage.rhythm,
         profile: profile,
+        environment: environment,
       ),
       _buildSection(
         sectionName: profile.section3Title,
         description: profile.section3Desc,
         guitar: chosenGuitar,
         amp: chosenAmp,
+        ampArch: ampArch,
         pedals: chosenPedals,
         stage: _ToneStage.leadSolo,
         profile: profile,
+        environment: environment,
       ),
     ];
 
     final pedalNames = chosenPedals.isEmpty
         ? 'bez dodatnih pedala (direktno u pojačalo)'
         : 'uz ${chosenPedals.map((p) => p.fullName).join(', ')}';
+
+    final gainStagingStrategy = _buildGainStagingExplanation(
+      amp: chosenAmp,
+      ampArch: ampArch,
+      pedals: chosenPedals,
+      profile: profile,
+      environment: environment,
+    );
 
     return SongRigPreset(
       id: 'preset_${DateTime.now().millisecondsSinceEpoch}',
@@ -221,12 +298,58 @@ ZADATAK:
       tuning: profile.tuning,
       whyThisGear:
           'Iz tvoje kolekcije izabrana je gitara ${chosenGuitar.fullName} (${chosenGuitar.subType}) u kombinaciji sa pojačalom ${chosenAmp.fullName} $pedalNames. ${profile.whyReason}',
+      gainStagingStrategy: gainStagingStrategy,
       playingTips: profile.playingTips,
       signalChain: signalChain,
       sections: sections,
       createdAt: DateTime.now(),
+      playingEnvironment: environment,
       isAiGenerated: false,
     );
+  }
+
+  _AmpArchitecture _classifyAmpArchitecture(GearItem amp) {
+    final text = '${amp.brand} ${amp.name} ${amp.subType}'.toLowerCase();
+    if (text.contains('twin reverb') ||
+        text.contains('blues junior') ||
+        text.contains('deluxe reverb') ||
+        text.contains('clean')) {
+      return _AmpArchitecture.cleanPedalPlatform;
+    }
+    if (text.contains('ac30') ||
+        text.contains('vox') ||
+        text.contains('jcm800') ||
+        text.contains('plexi')) {
+      return _AmpArchitecture.crunchTube;
+    }
+    return _AmpArchitecture.multiChannelOrModeling;
+  }
+
+  String _buildGainStagingExplanation({
+    required GearItem amp,
+    required _AmpArchitecture ampArch,
+    required List<GearItem> pedals,
+    required _SongProfile profile,
+    required PlayingEnvironment environment,
+  }) {
+    final hasDrivePedal = pedals.any(_isDrivePedal);
+    String ampInteraction;
+    switch (ampArch) {
+      case _AmpArchitecture.cleanPedalPlatform:
+        ampInteraction = hasDrivePedal
+            ? 'Pošto je ${amp.fullName} čista "Pedal-Platform" osnova, pojačalo držimo na Clean/Edge-of-Breakup tački, dok kompletno zasićenje za ritam i solo dolazi iz drajv/distorzionih pedala ispred pojačala.'
+            : '${amp.fullName} radi kao čista i dinamična osnova — za više zasićenja odvrni Volume/Gain na pojačalu i kontroliši čistoću Volume potenciometrom na gitari.';
+      case _AmpArchitecture.crunchTube:
+        ampInteraction = hasDrivePedal
+            ? '${amp.fullName} pruža prirodan lampaški Crunch u izlaznom i predpojačivačkom stepenu, dok drajv pedala ispred ulaza radi kao "Clean/Mid Boost" (nizak Drive, visok Level) kako bi gurnula lampe u bogat sustain.'
+            : 'Glavni karakter dolazi iz prirodnog lampaškog Crunch-a na ${amp.fullName}. Koristi Volume na gitari za prelaz između čistog uvoda i punog rifa.';
+      case _AmpArchitecture.multiChannelOrModeling:
+        ampInteraction = hasDrivePedal
+            ? 'Pošto ${amp.fullName} poseduje sopstveni Crunch/Lead drajv kanal, glavnu distorziju pravi samo pojačalo, a Overdrive pedala ispred ulaza je podešena kao "Tight Boost" (Drive 1.5–2.5, Level 8.0–9.0) koji seče mutne basove i fokusira srednje tonove.'
+            : 'Kompletno zasićenje dolazi iz predpojačala na ${amp.fullName} uz direktan prelaz između Clean i Crunch/Lead kanala.';
+    }
+
+    return '$ampInteraction ${environment.acousticGuideSr}';
   }
 
   GearItem _selectBestGuitar(List<GearItem> guitars, bool prefersHumbucker) {
@@ -261,6 +384,8 @@ ZADATAK:
       final name = '${a.brand} ${a.name} ${a.subType}'.toLowerCase();
       if (profile.style == _ToneStyle.highGainMetal &&
           (name.contains('mesa') ||
+              name.contains('peavey') ||
+              name.contains('6505') ||
               name.contains('marshall') ||
               name.contains('katana') ||
               name.contains('blackstar'))) {
@@ -287,6 +412,7 @@ ZADATAK:
   List<GearItem> _selectBestPedals(
     List<GearItem> pedals,
     _SongProfile profile,
+    _AmpArchitecture ampArch,
   ) {
     final selected = <GearItem>[];
 
@@ -305,18 +431,31 @@ ZADATAK:
       if (comp != null) selected.add(comp);
     }
 
-    // Drive / Distortion / Fuzz
+    // Izbor Drive / Distortion / Fuzz pedale prema arhitekturi pojačala:
+    // - Ako imamo High-Gain pojačalo za metal/hard rock, prioritet ima Overdrive (TS9/SD-1) kao Tight Boost.
+    // - Ako imamo Clean Pedal-Platform pojačalo (npr. Fender), prioritet za metal/grunge ima Distortion/RAT/Muff.
     if (profile.style == _ToneStyle.ambientLead) {
-      final fuzzOrDist =
-          findByKeywords(['muff', 'fuzz', 'rat', 'ds-1', 'dist', 'ts9', 'sd-1']);
+      final fuzzOrDist = findByKeywords(
+        ['muff', 'fuzz', 'rat', 'ds-1', 'dist', 'ts9', 'sd-1'],
+      );
       if (fuzzOrDist != null) selected.add(fuzzOrDist);
+    } else if (profile.style == _ToneStyle.highGainMetal &&
+        ampArch == _AmpArchitecture.multiChannelOrModeling) {
+      final tightBoost = findByKeywords(
+        ['ts9', 'screamer', 'sd-1', 'klon', 'tumnus', 'overdrive', 'rat', 'ds-1'],
+      );
+      if (tightBoost != null) selected.add(tightBoost);
     } else if (profile.style == _ToneStyle.grungeAlt ||
-        profile.style == _ToneStyle.highGainMetal) {
-      final dist = findByKeywords(['ds-1', 'rat', 'dist', 'ts9', 'sd-1', 'od']);
+        profile.style == _ToneStyle.highGainMetal ||
+        ampArch == _AmpArchitecture.cleanPedalPlatform) {
+      final dist = findByKeywords(
+        ['ds-1', 'rat', 'muff', 'dist', 'ts9', 'sd-1', 'bd-2', 'od'],
+      );
       if (dist != null) selected.add(dist);
     } else {
-      final od =
-          findByKeywords(['ts9', 'screamer', 'sd-1', 'bd-2', 'klon', 'tumnus', 'overdrive']);
+      final od = findByKeywords(
+        ['ts9', 'screamer', 'sd-1', 'bd-2', 'klon', 'tumnus', 'overdrive'],
+      );
       if (od != null) selected.add(od);
     }
 
@@ -339,6 +478,20 @@ ZADATAK:
     return selected;
   }
 
+  bool _isDrivePedal(GearItem pedal) {
+    final pText = '${pedal.name} ${pedal.subType}'.toLowerCase();
+    return pText.contains('overdrive') ||
+        pText.contains('dist') ||
+        pText.contains('fuzz') ||
+        pText.contains('ts9') ||
+        pText.contains('sd-1') ||
+        pText.contains('bd-2') ||
+        pText.contains('rat') ||
+        pText.contains('muff') ||
+        pText.contains('klon') ||
+        pText.contains('tumnus');
+  }
+
   bool _isTimeBasedPedal(GearItem pedal) {
     final t = '${pedal.name} ${pedal.subType}'.toLowerCase();
     return t.contains('delay') || t.contains('reverb');
@@ -349,9 +502,11 @@ ZADATAK:
     required String description,
     required GearItem guitar,
     required GearItem amp,
+    required _AmpArchitecture ampArch,
     required List<GearItem> pedals,
     required _ToneStage stage,
     required _SongProfile profile,
+    required PlayingEnvironment environment,
   }) {
     // 1. Podesi gitaru za ovu sekciju
     final guitarSettings = guitar.controls.map((ctrl) {
@@ -359,7 +514,6 @@ ZADATAK:
         final opts = ctrl.options;
         String chosen = opts.isNotEmpty ? opts.first : 'Bridge';
         if (stage == _ToneStage.cleanOrIntro && opts.isNotEmpty) {
-          // Za clean obično Neck ili Neck+Mid
           chosen = opts.lastWhere(
             (o) =>
                 o.toLowerCase().contains('neck') ||
@@ -401,12 +555,42 @@ ZADATAK:
       );
     }).toList();
 
-    // 2. Podesi pojačalo
+    // 2. Podesi pojačalo uzimajući u obzir _AmpArchitecture i PlayingEnvironment
     final ampSettings = amp.controls.map((ctrl) {
       if (ctrl.type != ControlType.knob) {
         final opts = ctrl.options;
+        final ctrlId = ctrl.id.toLowerCase();
+
+        // Ako je u pitanju Power Control / Atenuator (npr. Boss Katana 0.5W / 25W / 50W)
+        if (ctrlId.contains('power') || ctrl.label.toLowerCase().contains('power')) {
+          String powerChoice = opts.first;
+          if (environment == PlayingEnvironment.bedroom) {
+            powerChoice = opts.firstWhere(
+              (o) => o.contains('0.5') || o.toLowerCase().contains('low'),
+              orElse: () => opts.first,
+            );
+          } else if (environment == PlayingEnvironment.stageBand) {
+            powerChoice = opts.lastWhere(
+              (o) => o.contains('50') || o.contains('100') || o.contains('25'),
+              orElse: () => opts.last,
+            );
+          } else {
+            powerChoice = opts.firstWhere(
+              (o) => o.contains('0.5') || o.contains('25'),
+              orElse: () => opts.first,
+            );
+          }
+          return ControlSetting(
+            controlId: ctrl.id,
+            label: ctrl.label,
+            type: ctrl.type,
+            selectedOption: powerChoice,
+          );
+        }
+
         String chosen = opts.isNotEmpty ? opts.first : 'Clean';
-        if (stage == _ToneStage.cleanOrIntro) {
+        if (stage == _ToneStage.cleanOrIntro ||
+            ampArch == _AmpArchitecture.cleanPedalPlatform) {
           chosen = opts.firstWhere(
             (o) =>
                 o.toLowerCase().contains('clean') ||
@@ -444,30 +628,55 @@ ZADATAK:
 
       final id = ctrl.id.toLowerCase();
       double val = 5.5;
+
+      // Akustičke korekcije po okruženju (Soba vs Bina/Bend vs Studio)
+      final double envGainDelta = environment == PlayingEnvironment.stageBand
+          ? -0.5 // Na bini pri velikoj glasnoći treba manje preamp gaina za čitljivost
+          : (environment == PlayingEnvironment.bedroom ? 0.5 : 0.0);
+      final double envBassDelta = environment == PlayingEnvironment.stageBand
+          ? -1.0 // Na bini režemo bas da ne guši bas gitaru i kick bubanj
+          : 0.0;
+      final double envMidDelta = environment == PlayingEnvironment.stageBand
+          ? 1.0 // Srednji tonovi probijaju miks benda
+          : 0.0;
+      final double envTrebleDelta =
+          environment == PlayingEnvironment.studioHeadphones
+              ? -0.5 // Na slušalicama izbegavamo oštrinu visokih
+              : 0.0;
+
       if (id.contains('gain')) {
-        if (stage == _ToneStage.cleanOrIntro) {
+        if (stage == _ToneStage.cleanOrIntro ||
+            ampArch == _AmpArchitecture.cleanPedalPlatform) {
           val = 3.0;
         } else if (stage == _ToneStage.rhythm) {
-          val = profile.ampGain;
+          val = (profile.ampGain + envGainDelta).clamp(2.5, 9.0);
         } else {
-          val = (profile.ampGain + 1.5).clamp(3.5, 9.0);
+          val = (profile.ampGain + 1.0 + envGainDelta).clamp(3.5, 9.5);
         }
       } else if (id.contains('bass')) {
-        val = profile.ampBass;
+        val = (profile.ampBass + envBassDelta).clamp(2.5, 8.5);
       } else if (id.contains('mid')) {
-        val = stage == _ToneStage.leadSolo
-            ? (profile.ampMid + 1.0).clamp(3.0, 9.5)
-            : profile.ampMid;
+        final soloMidBoost = stage == _ToneStage.leadSolo ? 1.0 : 0.0;
+        val = (profile.ampMid + soloMidBoost + envMidDelta).clamp(3.0, 9.5);
       } else if (id.contains('treb')) {
-        val = profile.ampTreble;
-      } else if (id.contains('pres')) {
-        val = profile.ampPresence;
+        val = (profile.ampTreble + envTrebleDelta).clamp(3.5, 8.5);
+      } else if (id.contains('pres') || id.contains('cut')) {
+        val = (profile.ampPresence + envTrebleDelta).clamp(3.0, 8.0);
       } else if (id.contains('rev')) {
-        val = stage == _ToneStage.leadSolo
-            ? (profile.ampReverb + 1.0).clamp(2.0, 7.5)
-            : profile.ampReverb;
-      } else if (id.contains('vol') || id.contains('master')) {
-        val = 6.5;
+        final studioRevBoost =
+            environment == PlayingEnvironment.studioHeadphones ? 0.5 : 0.0;
+        val = (stage == _ToneStage.leadSolo
+                ? profile.ampReverb + 1.0 + studioRevBoost
+                : profile.ampReverb + studioRevBoost)
+            .clamp(1.5, 7.5);
+      } else if (id.contains('master')) {
+        val = environment == PlayingEnvironment.bedroom
+            ? 3.0
+            : (environment == PlayingEnvironment.stageBand ? 7.5 : 5.0);
+      } else if (id.contains('vol')) {
+        val = environment == PlayingEnvironment.bedroom
+            ? 4.0
+            : (environment == PlayingEnvironment.stageBand ? 7.0 : 5.5);
       }
       return ControlSetting(
         controlId: ctrl.id,
@@ -477,17 +686,20 @@ ZADATAK:
       );
     }).toList();
 
-    // 3. Podesi pedale
+    // 3. Podesi pedale prema Gain-Staging ulozi (Tight Boost vs Main Drive)
+    final useFxLoop = ampArch != _AmpArchitecture.cleanPedalPlatform;
     final pedalSetups = pedals.map((pedal) {
       final pText = '${pedal.name} ${pedal.subType}'.toLowerCase();
-      final isDrive = pText.contains('overdrive') ||
-          pText.contains('dist') ||
-          pText.contains('fuzz') ||
-          pText.contains('ts9') ||
-          pText.contains('rat') ||
-          pText.contains('muff');
+      final isDrive = _isDrivePedal(pedal);
       final isDelay = pText.contains('delay');
       final isMod = pText.contains('chorus') || pText.contains('phase');
+
+      // Da li drajv pedala radi kao Tight Clean Boost ispred već prljavog pojačala,
+      // ili kao Glavni izvor distorzije ispred čistog (Pedal-Platform) pojačala?
+      final bool actsAsTightBoost = isDrive &&
+          ampArch != _AmpArchitecture.cleanPedalPlatform &&
+          (profile.style == _ToneStyle.highGainMetal ||
+              profile.style == _ToneStyle.britishCrunch);
 
       bool isActive = true;
       if (stage == _ToneStage.cleanOrIntro) {
@@ -495,8 +707,12 @@ ZADATAK:
       } else if (stage == _ToneStage.rhythm) {
         if (profile.style == _ToneStyle.cleanSparkle) {
           isActive = !isDrive;
+        } else if (actsAsTightBoost &&
+            profile.style == _ToneStyle.britishCrunch) {
+          // Kod klasičnog rock crunch-a ritam ide sa pojačala, a boost se pali za solo
+          isActive = false;
         } else if (isDelay) {
-          isActive = false; // Delay u ritmu obično ugašen da ne muti rif
+          isActive = false; // Delay u ritmu ugašen da ne muti rif
         }
       } else if (stage == _ToneStage.leadSolo) {
         isActive = true; // U solu palimo drive/boost i delay
@@ -519,13 +735,23 @@ ZADATAK:
               cid.contains('gain') ||
               cid.contains('dist') ||
               cid.contains('sustain')) {
-            val = stage == _ToneStage.leadSolo ? 6.5 : 4.5;
+            if (actsAsTightBoost) {
+              // Tight Clean Boost pravilo: minimalan Drive (1.5–2.5), visok Level!
+              val = stage == _ToneStage.leadSolo ? 2.5 : 1.5;
+            } else {
+              // Glavni drajv na čistom pojačalu (Pedal-Platform)
+              val = stage == _ToneStage.leadSolo ? 7.5 : 6.0;
+            }
           } else if (cid.contains('tone') || cid.contains('filter')) {
-            val = 6.0;
+            val = actsAsTightBoost ? 6.5 : 5.5;
           } else if (cid.contains('level') ||
               cid.contains('vol') ||
               cid.contains('out')) {
-            val = stage == _ToneStage.leadSolo ? 7.5 : 6.5;
+            if (actsAsTightBoost) {
+              val = stage == _ToneStage.leadSolo ? 9.0 : 8.0;
+            } else {
+              val = stage == _ToneStage.leadSolo ? 7.0 : 6.0;
+            }
           }
         } else if (isDelay) {
           if (cid.contains('level') || cid.contains('mix')) {
@@ -546,21 +772,30 @@ ZADATAK:
         );
       }).toList();
 
+      String pedalTip;
+      if (!isActive) {
+        pedalTip = 'Isključena (Bypass) u ovoj sekciji pesme';
+      } else if (actsAsTightBoost) {
+        pedalTip =
+            'Tight Boost režim: Nizak Drive i visok Level zatežu basove i guraju srednje tonove u prljavi kanal pojačala';
+      } else if (isDrive) {
+        pedalTip =
+            'Glavni izvor saturacije ispred čistog/blago zasićenog pojačala';
+      } else {
+        pedalTip = 'Uključena za prostornu širinu i dubinu tona';
+      }
+
       return GearSetup(
         gearId: pedal.id,
         gearName: pedal.fullName,
         category: GearCategory.pedal,
         subType: pedal.subType,
         isActive: isActive,
-        placement: _isTimeBasedPedal(pedal)
+        placement: (useFxLoop && _isTimeBasedPedal(pedal))
             ? SignalPlacement.fxLoop
             : SignalPlacement.frontOfAmp,
         settings: pSettings,
-        tip: isActive
-            ? (isDrive
-                ? 'Uključena za saturaciju i fokus srednjih tonova'
-                : 'Uključena za prostornu širinu tona')
-            : 'Isključena (Bypass) u ovoj sekciji pesme',
+        tip: pedalTip,
       );
     }).toList();
 
@@ -585,7 +820,8 @@ ZADATAK:
         subType: amp.subType,
         placement: SignalPlacement.amp,
         settings: ampSettings,
-        tip: 'Baza zvuka podešena za ${sectionName.toLowerCase()}',
+        tip:
+            'Baza zvuka (${environment.shortLabelSr}) podešena za ${sectionName.toLowerCase()}',
       ),
       pedalSetups: pedalSetups,
     );
@@ -651,7 +887,7 @@ ZADATAK:
         ampPresence: 7.0,
         ampReverb: 2.0,
         whyReason:
-            'Za čvrst metal rif neophodan je Humbucker u bridge poziciji i "tight" high-gain zvuk sa blago spuštenim srednjim tonovima (mid-scoop). Ako koristiš Overdrive pedalu ispred pojačala, stavi Drive na 0–2, a Level na 8–9 kako bi zategao basove.',
+            'Za čvrst metal rif neophodan je Humbucker u bridge poziciji i "tight" high-gain zvuk sa blago spuštenim srednjim tonovima (mid-scoop). Overdrive pedala ispred pojačala radi kao Tight Boost (Drive 1.5, Level 8–9).',
         playingTips:
             'Precizan downpicking i čvrst palm-muting desnom rukom na kobilici. Smanji reverb u ritmu da brzi rifovi ostanu čitljivi.',
         section1Title: 'Clean Intro (Baladni uvod)',
@@ -660,9 +896,9 @@ ZADATAK:
         section2Title: 'Tight Rhythm (Glavni Riff)',
         section2Desc:
             'Bridge Humbucker, High-Gain kanal, niski srednji (Mid ~3.5) i zategnut bas za udarac pri palm-mutingu.',
-        section3Title: ' Kirk / Lead Solo',
+        section3Title: 'Lead Solo Boost',
         section3Desc:
-            'Dodaj srednje tonove kroz Overdrive boost i uključi Delay za brzinu i prodornost kroz miks.',
+            'Dodaj srednje tonove kroz Overdrive boost i uključi Delay u FX Loop-u za brzinu i prodornost kroz miks.',
       );
     }
 
@@ -704,7 +940,7 @@ ZADATAK:
             'Neck magnet sa Volume potenciometrom na 9–10 za topao, puniji odziv pri jačem okidanju.',
         section3Title: 'Expressive Solo',
         section3Desc:
-            'Uključi blagi Overdrive / Boost sa niskim Gain-om da istakneš srednje frekvencije i produžiš sustain.',
+            'Uključi blagi Overdrive / Boost da istakneš srednje frekvencije i produžiš sustain.',
       );
     }
 
@@ -744,7 +980,6 @@ ZADATAK:
       );
     }
 
-    // Default: Classic / Hard Rock (AC/DC, Guns N' Roses, Led Zeppelin, Riblja Čorba, EKV, Smak...)
     return _SongProfile(
       songTitle: query.trim(),
       artist: 'Classic / Hard Rock',
@@ -847,6 +1082,7 @@ const Map<String, dynamic> _geminiResponseSchema = {
     'genreOrVibe': {'type': 'STRING'},
     'tuning': {'type': 'STRING'},
     'whyThisGear': {'type': 'STRING'},
+    'gainStagingStrategy': {'type': 'STRING'},
     'playingTips': {'type': 'STRING'},
     'signalChain': {
       'type': 'ARRAY',
@@ -876,6 +1112,7 @@ const Map<String, dynamic> _geminiResponseSchema = {
     'genreOrVibe',
     'tuning',
     'whyThisGear',
+    'gainStagingStrategy',
     'playingTips',
     'signalChain',
     'sections',

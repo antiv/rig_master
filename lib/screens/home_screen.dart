@@ -25,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loadingGear = true;
   bool _generating = false;
   String? _errorText;
+  PlayingEnvironment _environment = PlayingEnvironment.bedroom;
 
   List<GearItem> _userGear = [];
   List<SongRigPreset> _savedPresets = [];
@@ -107,6 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final preset = await _toneEngine.generatePreset(
         songQuery: query,
         availableGear: _userGear,
+        environment: _environment,
       );
       if (!mounted) return;
       setState(() => _generating = false);
@@ -377,6 +379,83 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
+              const SizedBox(height: 14),
+              const Text(
+                'GDE SVIRAŠ (REŽIM GLASNOĆE)',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: RigColors.textMuted,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: PlayingEnvironment.values.map((env) {
+                  final selected = _environment == env;
+                  final icon = switch (env) {
+                    PlayingEnvironment.bedroom => LucideIcons.house,
+                    PlayingEnvironment.stageBand => LucideIcons.volume2,
+                    PlayingEnvironment.studioHeadphones =>
+                      LucideIcons.headphones,
+                  };
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: env == PlayingEnvironment.values.last ? 0 : 6,
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(11),
+                        onTap: () => setState(() => _environment = env),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? RigColors.amber.withValues(alpha: 0.16)
+                                : RigColors.bgSurface,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(
+                              color: selected
+                                  ? RigColors.amber
+                                  : RigColors.border,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(
+                                icon,
+                                size: 15,
+                                color: selected
+                                    ? RigColors.amberLight
+                                    : RigColors.textSecondary,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                env.shortLabelSr,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: selected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: selected
+                                      ? RigColors.amberLight
+                                      : RigColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
               const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,

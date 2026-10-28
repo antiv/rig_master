@@ -272,6 +272,10 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
             children: [
               _buildMetaPill(LucideIcons.music, preset.genreOrVibe),
               _buildMetaPill(LucideIcons.slidersVertical, 'Štim: ${preset.tuning}'),
+              _buildMetaPill(
+                LucideIcons.volume2,
+                'Režim: ${preset.playingEnvironment.shortLabelSr}',
+              ),
             ],
           ),
           if (preset.whyThisGear.trim().isNotEmpty) ...[
@@ -290,6 +294,27 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
             const SizedBox(height: 5),
             Text(
               preset.whyThisGear,
+              style: const TextStyle(
+                fontSize: 13,
+                color: RigColors.textSecondary,
+                height: 1.4,
+              ),
+            ),
+          ],
+          if (preset.gainStagingStrategy.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'GAIN-STAGING I AKUSTIKA PROSTORA',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                color: RigColors.pedalCrimson,
+                letterSpacing: 0.6,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              preset.gainStagingStrategy,
               style: const TextStyle(
                 fontSize: 13,
                 color: RigColors.textSecondary,
