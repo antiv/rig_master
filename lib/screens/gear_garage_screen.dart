@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../constants/gear_catalog.dart';
 import '../models/gear_item.dart';
+import '../services/tone_engine_service.dart';
 import '../theme.dart';
 
 class GearGarageScreen extends StatelessWidget {
@@ -270,10 +271,15 @@ class _AddGearBottomSheet extends StatefulWidget {
 }
 
 class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
+  final _toneEngine = ToneEngineService();
   late GearCategory _category;
   bool _customMode = false;
   String _search = '';
   late Set<String> _ownedIds;
+  bool _identifyingAi = false;
+  bool _hasCoilSplit = false;
+  String _customDescription = 'Ručno dodata oprema';
+  List<GearControlSpec>? _aiDetectedControls;
 
   // Polja za Custom unos
   final _brandCtrl = TextEditingController();
@@ -292,16 +298,168 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
   }
 
   void _updateDefaultCustomControls(GearCategory cat) {
+    _aiDetectedControls = null;
+    _hasCoilSplit = false;
+    _customDescription = 'Ručno dodata oprema';
     switch (cat) {
       case GearCategory.guitar:
-        _subTypeCtrl.text = 'Humbucker / Single-Coil';
-        _customKnobsCtrl.text = 'Volume, Tone';
+        _subTypeCtrl.text = 'Single-Coil (SSS) / Strat';
+        _customKnobsCtrl.text = 'Volume, Tone 1, Tone 2';
       case GearCategory.amp:
         _subTypeCtrl.text = 'Combo / Head';
         _customKnobsCtrl.text = 'Gain, Bass, Middle, Treble, Reverb, Volume';
       case GearCategory.pedal:
-        _subTypeCtrl.text = 'Overdrive / Effect';
+        _subTypeCtrl.text = 'Overdrive';
         _customKnobsCtrl.text = 'Drive, Tone, Level';
+    }
+  }
+
+  List<({String label, String subType, String knobs, bool coilSplit})>
+      _templatesForCategory(GearCategory cat) {
+    switch (cat) {
+      case GearCategory.guitar:
+        return const [
+          (
+            label: 'Strat kopija (SSS - 3 singla)',
+            subType: 'Single-Coil (SSS)',
+            knobs: 'Volume, Tone (Neck), Tone (Middle)',
+            coilSplit: false,
+          ),
+          (
+            label: 'HH + Push/Pull Coil-Split',
+            subType: 'HH + Push/Pull Coil-Split',
+            knobs: 'Bridge Vol, Neck Vol, Master Tone',
+            coilSplit: true,
+          ),
+          (
+            label: 'Superstrat (HSS)',
+            subType: 'HSS Superstrat',
+            knobs: 'Volume, Tone',
+            coilSplit: false,
+          ),
+          (
+            label: 'Les Paul / SG kopija (HH)',
+            subType: 'Dual Humbucker (HH)',
+            knobs: 'Neck Vol, Neck Tone, Bridge Vol, Bridge Tone',
+            coilSplit: false,
+          ),
+          (
+            label: 'Tele kopija (SS)',
+            subType: 'Single-Coil (SS) Tele',
+            knobs: 'Volume, Tone',
+            coilSplit: false,
+          ),
+        ];
+      case GearCategory.amp:
+        return const [
+          (
+            label: 'Sobno pojačalo (Clean/Drive)',
+            subType: 'Solid-State Practice Combo',
+            knobs: 'Gain, Bass, Middle, Treble, Volume',
+            coilSplit: false,
+          ),
+          (
+            label: 'Lampaško Combo',
+            subType: 'Tube Combo Amp',
+            knobs: 'Gain, Bass, Middle, Treble, Reverb, Master',
+            coilSplit: false,
+          ),
+          (
+            label: 'High-Gain / Višekanalno',
+            subType: 'High-Gain Multi-Channel',
+            knobs: 'Gain, Bass, Middle, Treble, Presence, Master',
+            coilSplit: false,
+          ),
+        ];
+      case GearCategory.pedal:
+        return const [
+          (
+            label: 'No-name Overdrive',
+            subType: 'Overdrive',
+            knobs: 'Drive, Tone, Level',
+            coilSplit: false,
+          ),
+          (
+            label: 'No-name Distortion',
+            subType: 'Hard-Clipping Distortion',
+            knobs: 'Distortion, Tone, Level',
+            coilSplit: false,
+          ),
+          (
+            label: 'No-name Fuzz',
+            subType: 'Fuzz',
+            knobs: 'Sustain, Tone, Volume',
+            coilSplit: false,
+          ),
+          (
+            label: 'No-name Delay / Echo',
+            subType: 'Analog / Digital Delay',
+            knobs: 'Mix, Feedback, Time',
+            coilSplit: false,
+          ),
+          (
+            label: 'No-name Chorus',
+            subType: 'Chorus / Modulation',
+            knobs: 'Rate, Depth, Level',
+            coilSplit: false,
+          ),
+        ];
+    }
+  }
+
+  Future<void> _identifyWithAi([String? queryOverride]) async {
+    final q = (queryOverride ??
+            '${_brandCtrl.text.trim()} ${_nameCtrl.text.trim()}'.trim())
+        .trim();
+    if (q.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Upiši naziv marke ili modela (npr. Kramer Assault FR) pa klikni na AI Prepoznaj.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _identifyingAi = true;
+      _customMode = true;
+    });
+
+    try {
+      final item = await _toneEngine.identifyGearSpecs(
+        query: q,
+        category: _category,
+      );
+      if (!mounted) return;
+
+      final knobs = item.controls
+          .where((c) => c.type == ControlType.knob)
+          .map((c) => c.label)
+          .join(', ');
+      final hasSplit = item.controls.any(
+            (c) =>
+                c.id.toLowerCase().contains('coil') ||
+                c.label.toLowerCase().contains('split'),
+          ) ||
+          item.subType.toLowerCase().contains('split');
+
+      setState(() {
+        _identifyingAi = false;
+        _brandCtrl.text = item.brand;
+        _nameCtrl.text = item.name;
+        _subTypeCtrl.text = item.subType;
+        if (knobs.isNotEmpty) {
+          _customKnobsCtrl.text = knobs;
+        }
+        _hasCoilSplit = hasSplit;
+        _customDescription = item.description;
+        _aiDetectedControls = item.controls;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _identifyingAi = false);
     }
   }
 
@@ -368,7 +526,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                   SegmentedButton<bool>(
                     segments: const [
                       ButtonSegment(value: false, label: Text('Katalog')),
-                      ButtonSegment(value: true, label: Text('Ručni unos')),
+                      ButtonSegment(value: true, label: Text('Ručni / AI')),
                     ],
                     selected: {_customMode},
                     onSelectionChanged: (s) =>
@@ -418,10 +576,56 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                 TextField(
                   onChanged: (v) => setState(() => _search = v),
                   decoration: const InputDecoration(
-                    hintText: 'Pretraži marku ili model (npr. Fender, TS9, Katana)...',
+                    hintText:
+                        'Pretraži marku ili model (npr. Kramer, Fender, TS9)...',
                     prefixIcon: Icon(LucideIcons.search, size: 18),
                   ),
                 ),
+                if (_search.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _identifyWithAi(_search.trim()),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: RigColors.amberGlow,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: RigColors.amber.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            LucideIcons.sparkles,
+                            size: 16,
+                            color: RigColors.amberLight,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Nema u katalogu? AI Prepoznaj karakteristike za "${_search.trim()}"',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: RigColors.amberLight,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            LucideIcons.chevronRight,
+                            size: 16,
+                            color: RigColors.amberLight,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Expanded(
                   child: ListView.builder(
@@ -485,35 +689,163 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                   child: ListView(
                     controller: scrollController,
                     children: [
-                      TextField(
-                        controller: _brandCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Proizvođač / Marka (npr. Yamaha, Peavey, Behringer)',
+                      // Brzi šabloni za kopije i no-name opremu
+                      const Text(
+                        'BRZI ŠABLONI (KOPIJE I NO-NAME OPREMA)',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: RigColors.textMuted,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: _templatesForCategory(_category).map((tpl) {
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ActionChip(
+                                backgroundColor: RigColors.bgSurface,
+                                side: const BorderSide(color: RigColors.border),
+                                label: Text(
+                                  tpl.label,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  setState(() {
+                                    _aiDetectedControls = null;
+                                    _subTypeCtrl.text = tpl.subType;
+                                    _customKnobsCtrl.text = tpl.knobs;
+                                    _hasCoilSplit = tpl.coilSplit;
+                                  });
+                                },
+                              ),
+                            );
+                          }).toList(),
                         ),
                       ),
                       const SizedBox(height: 12),
-                      TextField(
-                        controller: _nameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Naziv modela (npr. Pacifica 112V, Bandit 112)',
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _brandCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Marka (npr. Kramer, RotmanStraus)',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _nameCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Model (npr. Assault FR, Strat)',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      // AI dugme za automatsko pronalaženje kontrola
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed:
+                              _identifyingAi ? null : () => _identifyWithAi(),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: RigColors.amberLight,
+                            side: BorderSide(
+                              color: RigColors.amber.withValues(alpha: 0.6),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                          ),
+                          icon: _identifyingAi
+                              ? const SizedBox(
+                                  width: 15,
+                                  height: 15,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: RigColors.amberLight,
+                                  ),
+                                )
+                              : const Icon(LucideIcons.sparkles, size: 16),
+                          label: Text(
+                            _identifyingAi
+                                ? 'AI traži specifikacije i potenciometre...'
+                                : 'AI Prepoznaj karakteristike i kontrole modela',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _subTypeCtrl,
                         decoration: const InputDecoration(
-                          labelText: 'Tip (npr. HSS Strat, Tube Combo, Overdrive, Delay)',
+                          labelText:
+                              'Tip / Magneti (npr. HH + Coil-Split, SSS Strat, Overdrive)',
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _customKnobsCtrl,
+                        onChanged: (_) => _aiDetectedControls = null,
                         decoration: const InputDecoration(
                           labelText: 'Potenciometri (odvojeni zarezom)',
-                          helperText: 'Npr: Gain, Bass, Middle, Treble, Volume',
+                          helperText: 'Npr: Bridge Vol, Neck Vol, Master Tone',
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      if (_category == GearCategory.guitar) ...[
+                        const SizedBox(height: 10),
+                        SwitchListTile.adaptive(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                          ),
+                          tileColor: RigColors.bgSurface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: const BorderSide(color: RigColors.border),
+                          ),
+                          activeThumbColor: RigColors.amber,
+                          value: _hasCoilSplit,
+                          onChanged: (val) {
+                            setState(() {
+                              _hasCoilSplit = val;
+                              if (val &&
+                                  !_subTypeCtrl.text
+                                      .toLowerCase()
+                                      .contains('split')) {
+                                _subTypeCtrl.text =
+                                    '${_subTypeCtrl.text} + Coil-Split';
+                              }
+                            });
+                          },
+                          title: const Text(
+                            'Push-Pull Coil-Split (Single-Coil mod)',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: RigColors.textPrimary,
+                            ),
+                          ),
+                          subtitle: const Text(
+                            'Gasi jedan kalem hambakera tako da radi kao Single-Coil',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: RigColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 18),
                       SizedBox(
                         width: double.infinity,
                         height: 50,
@@ -549,44 +881,84 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
         ? _category.labelSr
         : _subTypeCtrl.text.trim();
 
-    final knobLabels = _customKnobsCtrl.text
-        .split(',')
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
-
-    final controls = <GearControlSpec>[];
-    if (_category == GearCategory.guitar) {
-      controls.add(
-        const GearControlSpec(
-          id: 'pickup',
-          label: 'Magnet',
-          type: ControlType.selector,
-          options: ['Bridge', 'Bridge + Mid', 'Middle', 'Neck + Mid', 'Neck'],
-        ),
-      );
-    } else if (_category == GearCategory.amp) {
-      controls.add(
-        const GearControlSpec(
-          id: 'channel',
-          label: 'Kanal',
-          type: ControlType.selector,
-          options: ['Clean', 'Crunch', 'Lead'],
-        ),
-      );
-    }
-
-    if (knobLabels.isEmpty) {
-      controls.addAll(defaultControlsForCustom(_category, subType));
-    } else {
-      for (final lbl in knobLabels) {
-        controls.add(
-          GearControlSpec(
-            id: lbl.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_'),
-            label: lbl,
-            type: ControlType.knob,
+    List<GearControlSpec> controls;
+    if (_aiDetectedControls != null && _aiDetectedControls!.isNotEmpty) {
+      controls = List<GearControlSpec>.from(_aiDetectedControls!);
+      if (_category == GearCategory.guitar &&
+          _hasCoilSplit &&
+          !controls.any((c) => c.id.toLowerCase().contains('coil'))) {
+        controls.insert(
+          1,
+          const GearControlSpec(
+            id: 'coil_split',
+            label: 'Coil-Split (Push/Pull)',
+            type: ControlType.switchToggle,
+            options: ['Humbucker (Uvučen)', 'Single-Coil (Izvučen)'],
           ),
         );
+      }
+    } else {
+      final knobLabels = _customKnobsCtrl.text
+          .split(',')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+
+      controls = <GearControlSpec>[];
+      if (_category == GearCategory.guitar) {
+        final is3Way = subType.toLowerCase().contains('hh') ||
+            subType.toLowerCase().contains('les paul') ||
+            subType.toLowerCase().contains('sg') ||
+            _hasCoilSplit;
+        controls.add(
+          GearControlSpec(
+            id: 'pickup',
+            label: is3Way ? 'Magnet (3-Way)' : 'Magnet (5-Way)',
+            type: ControlType.selector,
+            options: is3Way
+                ? const ['Bridge', 'Bridge + Neck', 'Neck']
+                : const [
+                    'Bridge',
+                    'Bridge + Mid',
+                    'Middle',
+                    'Neck + Mid',
+                    'Neck'
+                  ],
+          ),
+        );
+        if (_hasCoilSplit) {
+          controls.add(
+            const GearControlSpec(
+              id: 'coil_split',
+              label: 'Coil-Split (Push/Pull)',
+              type: ControlType.switchToggle,
+              options: ['Humbucker (Uvučen)', 'Single-Coil (Izvučen)'],
+            ),
+          );
+        }
+      } else if (_category == GearCategory.amp) {
+        controls.add(
+          const GearControlSpec(
+            id: 'channel',
+            label: 'Kanal',
+            type: ControlType.selector,
+            options: ['Clean', 'Crunch', 'Lead'],
+          ),
+        );
+      }
+
+      if (knobLabels.isEmpty) {
+        controls.addAll(defaultControlsForCustom(_category, subType));
+      } else {
+        for (final lbl in knobLabels) {
+          controls.add(
+            GearControlSpec(
+              id: lbl.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_'),
+              label: lbl,
+              type: ControlType.knob,
+            ),
+          );
+        }
       }
     }
 
@@ -597,7 +969,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
       category: _category,
       subType: subType,
       controls: controls,
-      description: 'Ručno dodata oprema',
+      description: _customDescription,
       isCustom: true,
     );
 

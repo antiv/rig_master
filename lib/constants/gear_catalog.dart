@@ -150,6 +150,39 @@ const List<GearItem> kBuiltInGearCatalog = [
     ],
   ),
   GearItem(
+    id: 'gtr_kramer_assault_fr',
+    brand: 'Kramer',
+    name: 'Assault FR (HH + Coil-Split)',
+    category: GearCategory.guitar,
+    subType: 'HH + Push/Pull Coil-Split (Floyd Rose)',
+    description:
+        'Single-cut mahagoni sa 25.5" skalom, 24 praga, Floyd Rose tremolom i Push-Pull Coil-Split opcijom (Humbucker ili Single-Coil).',
+    controls: [
+      GearControlSpec(
+        id: 'pickup',
+        label: 'Magnet (3-Way)',
+        type: ControlType.selector,
+        options: [
+          'Bridge',
+          'Bridge + Neck',
+          'Neck',
+        ],
+      ),
+      GearControlSpec(
+        id: 'coil_split',
+        label: 'Coil-Split (Push/Pull)',
+        type: ControlType.switchToggle,
+        options: [
+          'Humbucker (Uvučen)',
+          'Single-Coil (Izvučen)',
+        ],
+      ),
+      GearControlSpec(id: 'bridge_vol', label: 'Bridge Vol'),
+      GearControlSpec(id: 'neck_vol', label: 'Neck Vol'),
+      GearControlSpec(id: 'tone', label: 'Master Tone'),
+    ],
+  ),
+  GearItem(
     id: 'gtr_prs_custom24',
     brand: 'PRS',
     name: 'Custom 24 (HH + Split)',
@@ -633,6 +666,7 @@ List<GearControlSpec> defaultControlsForCustom(
 /// Početni set opreme (kada korisnik prvi put pokrene aplikaciju) da može odmah da testira.
 List<GearItem> defaultStarterGear() {
   return [
+    kBuiltInGearCatalog.firstWhere((g) => g.id == 'gtr_kramer_assault_fr'),
     kBuiltInGearCatalog.firstWhere((g) => g.id == 'gtr_fender_strat_sss'),
     kBuiltInGearCatalog.firstWhere((g) => g.id == 'gtr_gibson_les_paul'),
     kBuiltInGearCatalog.firstWhere((g) => g.id == 'amp_boss_katana'),

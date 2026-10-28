@@ -28,7 +28,7 @@ void main() {
       expect(preset.signalChain, isNotEmpty);
     });
 
-    test('bira Humbucker Les Paul za Metallica - Master of Puppets', () {
+    test('bira Humbucker gitaru (Kramer Assault / Les Paul) za Metallica - Master of Puppets i koristi Coil-Split na Clean uvodu', () {
       final preset = engine.buildAlgorithmicPreset(
         songQuery: 'Metallica - Master of Puppets',
         guitars: guitars,
@@ -37,7 +37,16 @@ void main() {
       );
 
       expect(preset.sections.length, 3);
-      expect(preset.sections[1].guitarSetup.gearName, contains('Les Paul'));
+      expect(preset.sections[1].guitarSetup.gearName, contains('Kramer Assault'));
+
+      // U Clean Intro sekciji Coil-Split je izvučen (Single-Coil), a u Riff sekciji uvučen (Humbucker)
+      final cleanSplit = preset.sections[0].guitarSetup.settings
+          .firstWhere((s) => s.controlId == 'coil_split');
+      final riffSplit = preset.sections[1].guitarSetup.settings
+          .firstWhere((s) => s.controlId == 'coil_split');
+
+      expect(cleanSplit.selectedOption, contains('Single-Coil'));
+      expect(riffSplit.selectedOption, contains('Humbucker'));
     });
 
     test('JSON round-trip za SongRigPreset radi ispravno', () {

@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../constants/gear_catalog.dart';
 import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
 
@@ -116,6 +117,7 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
 2. Za svaku izabranu opremu koristi ISKLJUČIVO njene stvarne kontrole (`controls` lista tog uređaja):
    - Za `knob` tip kontrole: daj `numericValue` od 0.0 do 10.0 (korak 0.5).
    - Za `selector` ili `switchToggle` tip kontrole: u `selectedOption` upiši jednu od ponuđenih opcija iz `options` tog uređaja.
+   - Ako gitara poseduje `Coil-Split` / `Coil Tap` (Push/Pull) kontrolu (npr. Kramer Assault FR, PRS Custom 24), aktivno je koristi: za čiste (Clean/Arpeggio), funk, blues ili Strat-stil deonice izaberi `Single-Coil` (izvučen pot), a za čvrst rock/metal rif i masni solo izaberi `Humbucker` (uvučen pot).
 3. INTERAKCIJA POJAČALA I DRAJV PEDALA (Gain-Staging):
    - Ako izabrano pojačalo ima sopstveni Crunch / Lead / High-Gain / Brown kanal (npr. Boss Katana, Marshall DSL/JCM800, Mesa, Peavey 6505, Orange, Blackstar), glavni ritam drajv pravi na pojačalu, a Overdrive pedalu (npr. Tube Screamer TS9, SD-1, Klon) koristi kao TIGHT CLEAN BOOST ispred pojačala (`Drive: 1.0–2.5`, `Level: 8.0–9.5`, `Tone: 6.0–7.0`) za zatezanje basova i solo fokus.
    - Ako izabrano pojačalo NEMA high-gain kanal (npr. Fender Twin Reverb, Blues Junior), drži pojačalo na Clean / Edge-of-Breakup, a glavnu distorziju/fuz dobij iz Distortion/Fuzz/Overdrive pedale (`Distortion/Drive/Sustain: 6.5–8.5`).
@@ -355,9 +357,11 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
   GearItem _selectBestGuitar(List<GearItem> guitars, bool prefersHumbucker) {
     if (prefersHumbucker) {
       for (final g in guitars) {
-        final st = '${g.name} ${g.subType}'.toLowerCase();
+        final st = '${g.brand} ${g.name} ${g.subType}'.toLowerCase();
         if (st.contains('hh') ||
             st.contains('humbucker') ||
+            st.contains('kramer') ||
+            st.contains('assault') ||
             st.contains('les paul') ||
             st.contains('sg') ||
             st.contains('hsh') ||
@@ -366,12 +370,28 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
         }
       }
     } else {
+      // 1. Prvo potraži čistu Single-Coil gitaru (Strat / Tele)
       for (final g in guitars) {
-        final st = '${g.name} ${g.subType}'.toLowerCase();
+        final st = '${g.brand} ${g.name} ${g.subType}'.toLowerCase();
         if (st.contains('sss') ||
-            st.contains('single') ||
             st.contains('strat') ||
             st.contains('tele')) {
+          return g;
+        }
+      }
+      // 2. Ako korisnik nema Strat/Tele, potraži gitaru koja ima Coil-Split (npr. Kramer Assault FR, PRS) ili HSS/HSH
+      for (final g in guitars) {
+        final st = '${g.brand} ${g.name} ${g.subType}'.toLowerCase();
+        final hasCoilSplitCtrl = g.controls.any(
+          (c) =>
+              c.id.toLowerCase().contains('coil') ||
+              c.label.toLowerCase().contains('split'),
+        );
+        if (hasCoilSplitCtrl ||
+            st.contains('split') ||
+            st.contains('single') ||
+            st.contains('hss') ||
+            st.contains('hsh')) {
           return g;
         }
       }
@@ -512,6 +532,38 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
     final guitarSettings = guitar.controls.map((ctrl) {
       if (ctrl.type != ControlType.knob) {
         final opts = ctrl.options;
+        final ctrlId = ctrl.id.toLowerCase();
+        final ctrlLbl = ctrl.label.toLowerCase();
+
+        // Ako gitara ima Push-Pull Coil-Split prekidač (npr. Kramer Assault FR, PRS Custom 24)
+        if (ctrlId.contains('coil') ||
+            ctrlId.contains('split') ||
+            ctrlLbl.contains('coil') ||
+            ctrlLbl.contains('split')) {
+          final useSingleCoilSplit =
+              stage == _ToneStage.cleanOrIntro || !profile.prefersHumbucker;
+          final splitChoice = useSingleCoilSplit
+              ? opts.firstWhere(
+                  (o) =>
+                      o.toLowerCase().contains('single') ||
+                      o.toLowerCase().contains('split') ||
+                      o.toLowerCase().contains('izvučen'),
+                  orElse: () => opts.last,
+                )
+              : opts.firstWhere(
+                  (o) =>
+                      o.toLowerCase().contains('humbucker') ||
+                      o.toLowerCase().contains('uvučen'),
+                  orElse: () => opts.first,
+                );
+          return ControlSetting(
+            controlId: ctrl.id,
+            label: ctrl.label,
+            type: ctrl.type,
+            selectedOption: splitChoice,
+          );
+        }
+
         String chosen = opts.isNotEmpty ? opts.first : 'Bridge';
         if (stage == _ToneStage.cleanOrIntro && opts.isNotEmpty) {
           chosen = opts.lastWhere(
@@ -1009,6 +1061,170 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
           'Uključi Overdrive pedalu kao boost i blagi Delay da solo izađe ispred benda.',
     );
   }
+
+  /// Automatski prepoznaje karakteristike, magnete/kolo, preklopnike (uključujući
+  /// specijalne opcije poput Push-Pull Coil-Split) i stvarne fizičke potenciometre
+  /// za bilo koji model gitare, pojačala ili pedale pomoću `gemini-flash-latest`.
+  Future<GearItem> identifyGearSpecs({
+    required String query,
+    required GearCategory category,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      throw Exception('Unesi naziv marke i modela (npr. Kramer Assault FR).');
+    }
+
+    final apiKey = _activeGeminiApiKey;
+    if (apiKey.isNotEmpty) {
+      try {
+        final prompt = '''
+Ti si stručnjak za gitarsku opremu, električne gitare, pojačala i efekt pedale.
+Korisnik unosi sledeći komad opreme u kategoriji "${category.labelSr}": "$trimmed".
+(Napomena: korisnik možda napravi slovnu grešku, npr. "Kramer assalut fl" -> prepoznaj da je to "Kramer Assault FR", ili ako unese kopiju poput "RotmanStraus Strat", prepoznaj da je to "Single-Coil (SSS) Stratocaster kopija").
+
+ZADATAK:
+1. Odredi tačan `brand` (proizvođač) i `name` (model).
+2. Odredi precizan `subType`:
+   - Za gitare obavezno navedi konfiguraciju magneta i specijalne opcije, npr. "HH + Push/Pull Coil-Split (Floyd Rose)", "Single-Coil (SSS)", "HSS Superstrat", "Dual Humbucker (HH)".
+   - Za pojačala navedi tip, npr. "Modeling Combo", "British Tube Amp", "Clean Tube Combo", "Solid-State Practice Amp".
+   - Za pedale navedi vrstu efekta, npr. "Overdrive", "Hard-Clipping Distortion", "Fuzz", "Analog Delay", "Chorus".
+3. Napiši kratak, koristan `description` na srpskom jeziku (latinica, 1 rečenica o karakteru zvuka i specifičnostima).
+4. Sastavi listu `controls` sa SVIM STVARNIM fizičkim preklopnicima i potenciometrima na tom modelu:
+   - Za preklopnik magneta ili kanala koristi `type: "selector"` i navedi stvarne pozicije u `options` (npr. `["Bridge", "Bridge + Neck", "Neck"]`).
+   - Ako gitara ima Push/Pull Coil-Split (Coil Tap), obavezno dodaj kontrolu `id: "coil_split"`, `label: "Coil-Split (Push/Pull)"`, `type: "switchToggle"`, `options: ["Humbucker (Uvučen)", "Single-Coil (Izvučen)"]`.
+   - Za sve rotacione potenciometre koristi `type: "knob"` (npr. `Bridge Vol`, `Neck Vol`, `Master Tone`, `Gain`, `Bass`, `Middle`, `Treble`, `Drive`, `Level`...).
+''';
+
+        final dio = Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 15),
+            sendTimeout: const Duration(seconds: 20),
+            receiveTimeout: const Duration(seconds: 30),
+          ),
+        );
+
+        final headers = <String, String>{};
+        if (!kIsWeb) {
+          if (Platform.isIOS) {
+            headers['X-Ios-Bundle-Identifier'] = 'rs.antonijevic.invoice2ips';
+          } else if (Platform.isAndroid) {
+            headers['X-Android-Package'] = 'rs.antonijevic.invoice2ips';
+            headers['X-Android-Cert'] =
+                '86262C6ACC0D30A1B6B45375D520F8CA5E409794';
+          }
+        }
+
+        final response = await dio.post<Map<String, dynamic>>(
+          'https://generativelanguage.googleapis.com/v1beta/models/$_geminiModel:generateContent',
+          queryParameters: {'key': apiKey},
+          options: Options(headers: headers),
+          data: {
+            'contents': [
+              {
+                'parts': [
+                  {'text': prompt}
+                ]
+              }
+            ],
+            'generationConfig': {
+              'responseMimeType': 'application/json',
+              'responseSchema': _geminiGearIdentifySchema,
+            },
+          },
+        );
+
+        final candidates = response.data?['candidates'] as List<dynamic>?;
+        final parts = candidates?.firstOrNull?['content']?['parts']
+                as List<dynamic>? ??
+            const [];
+        final rawText = parts.firstOrNull?['text'] as String?;
+        if (rawText != null && rawText.trim().isNotEmpty) {
+          final parsed = jsonDecode(rawText) as Map<String, dynamic>;
+          final controlsRaw =
+              parsed['controls'] as List<dynamic>? ?? const [];
+          final controls = controlsRaw
+              .map(
+                (c) =>
+                    GearControlSpec.fromJson(c as Map<String, dynamic>),
+              )
+              .toList();
+
+          if (controls.isNotEmpty) {
+            return GearItem(
+              id: 'custom_ai_${DateTime.now().millisecondsSinceEpoch}',
+              brand: parsed['brand'] as String? ?? '',
+              name: parsed['name'] as String? ?? trimmed,
+              category: category,
+              subType: parsed['subType'] as String? ?? category.labelSr,
+              description: parsed['description'] as String? ??
+                  'AI prepoznate specifikacije i kontrole uređaja.',
+              controls: controls,
+              isCustom: true,
+            );
+          }
+        }
+      } catch (e) {
+        debugPrint('Gemini identifyGearSpecs fallback: $e');
+      }
+    }
+
+    return _buildFallbackIdentifiedGear(trimmed, category);
+  }
+
+  GearItem _buildFallbackIdentifiedGear(
+    String rawQuery,
+    GearCategory category,
+  ) {
+    final lower = rawQuery.toLowerCase();
+    if (category == GearCategory.guitar &&
+        (lower.contains('kramer') || lower.contains('assault') || lower.contains('assalut'))) {
+      return kBuiltInGearCatalog
+          .firstWhere((g) => g.id == 'gtr_kramer_assault_fr');
+    }
+
+    final parts = rawQuery.split(' ');
+    final brand = parts.length > 1 ? parts.first : '';
+    final name =
+        parts.length > 1 ? parts.sublist(1).join(' ') : rawQuery;
+
+    String subType = category.labelSr;
+    if (category == GearCategory.guitar) {
+      if (lower.contains('strat') || lower.contains('sss')) {
+        subType = 'Single-Coil (SSS)';
+      } else if (lower.contains('hss')) {
+        subType = 'HSS Superstrat';
+      } else if (lower.contains('split') || lower.contains('tap')) {
+        subType = 'HH + Coil-Split';
+      } else {
+        subType = 'Dual Humbucker (HH)';
+      }
+    } else if (category == GearCategory.pedal) {
+      if (lower.contains('delay') || lower.contains('echo')) {
+        subType = 'Delay';
+      } else if (lower.contains('dist') || lower.contains('metal')) {
+        subType = 'Distortion';
+      } else if (lower.contains('fuzz') || lower.contains('muff')) {
+        subType = 'Fuzz';
+      } else if (lower.contains('chorus') || lower.contains('phase')) {
+        subType = 'Modulation';
+      } else {
+        subType = 'Overdrive';
+      }
+    } else {
+      subType = 'Combo / Head Amp';
+    }
+
+    return GearItem(
+      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+      brand: brand,
+      name: name,
+      category: category,
+      subType: subType,
+      description: 'Automatski prepoznata konfiguracija kontrola.',
+      controls: defaultControlsForCustom(category, subType),
+      isCustom: true,
+    );
+  }
 }
 
 enum _ToneStyle {
@@ -1145,4 +1361,34 @@ const Map<String, dynamic> _gearSetupSchema = {
     },
   },
   'required': ['gearId', 'gearName', 'category', 'settings'],
+};
+
+const Map<String, dynamic> _geminiGearIdentifySchema = {
+  'type': 'OBJECT',
+  'properties': {
+    'brand': {'type': 'STRING'},
+    'name': {'type': 'STRING'},
+    'subType': {'type': 'STRING'},
+    'description': {'type': 'STRING'},
+    'controls': {
+      'type': 'ARRAY',
+      'items': {
+        'type': 'OBJECT',
+        'properties': {
+          'id': {'type': 'STRING'},
+          'label': {'type': 'STRING'},
+          'type': {
+            'type': 'STRING',
+            'enum': ['knob', 'selector', 'switchToggle'],
+          },
+          'options': {
+            'type': 'ARRAY',
+            'items': {'type': 'STRING'},
+          },
+        },
+        'required': ['id', 'label', 'type'],
+      },
+    },
+  },
+  'required': ['brand', 'name', 'subType', 'description', 'controls'],
 };
