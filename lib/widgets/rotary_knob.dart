@@ -218,7 +218,9 @@ class ControlSelectorBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final maxWidth = MediaQuery.sizeOf(context).width - 64;
     return Container(
+      constraints: BoxConstraints(maxWidth: maxWidth > 120 ? maxWidth : 120),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: RigColors.bgPrimary,
@@ -231,6 +233,8 @@ class ControlSelectorBadge extends StatelessWidget {
         children: [
           Text(
             label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
@@ -254,6 +258,7 @@ class ControlSelectorBadge extends StatelessWidget {
               Flexible(
                 child: Text(
                   selectedValue,
+                  softWrap: true,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,

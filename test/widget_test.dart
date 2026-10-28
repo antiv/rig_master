@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rig_master/constants/gear_catalog.dart';
 import 'package:rig_master/models/gear_item.dart';
 import 'package:rig_master/models/rig_preset.dart';
+import 'package:rig_master/services/i18n_service.dart';
 import 'package:rig_master/services/tone_engine_service.dart';
 
 void main() {
@@ -132,6 +133,71 @@ void main() {
       expect(guitarsCount, greaterThanOrEqualTo(15));
       expect(ampsCount, greaterThanOrEqualTo(15));
       expect(pedalsCount, greaterThanOrEqualTo(30));
+    });
+
+    test('I18nService podržava svih 5 jezika (sr, en, de, fr, es) i prevodi ključne termine', () {
+      final i18n = I18nService.instance;
+
+      i18n.currentLanguage.value = AppLanguage.sr;
+      expect(i18n.tabDialer, 'Predlog tona');
+      expect(i18n.tabGear, 'Moja oprema');
+      expect(i18n.language.flag, '🇷🇸');
+
+      i18n.currentLanguage.value = AppLanguage.en;
+      expect(i18n.tabDialer, 'Tone Dialer');
+      expect(i18n.tabGear, 'My Gear');
+      expect(i18n.language.flag, '🇬🇧');
+
+      i18n.currentLanguage.value = AppLanguage.de;
+      expect(i18n.tabDialer, 'Ton-Finder');
+      expect(i18n.tabGear, 'Mein Equipment');
+      expect(i18n.language.flag, '🇩🇪');
+
+      i18n.currentLanguage.value = AppLanguage.fr;
+      expect(i18n.tabDialer, 'Générateur');
+      expect(i18n.tabGear, 'Mon matériel');
+      expect(i18n.language.flag, '🇫🇷');
+
+      i18n.currentLanguage.value = AppLanguage.es;
+      expect(i18n.tabDialer, 'Generador');
+      expect(i18n.tabGear, 'Mi equipo');
+      expect(i18n.language.flag, '🇪🇸');
+
+      // Vrati na podrazumevani srpski
+      i18n.currentLanguage.value = AppLanguage.sr;
+    });
+
+    test('Izmena elemenata i kontrola opreme preko copyWith ažurira model i listu kontrola', () {
+      final strat = kBuiltInGearCatalog.firstWhere((g) => g.id == 'gtr_fender_strat_sss');
+      expect(strat.controls.length, greaterThanOrEqualTo(4));
+
+      // Simulacija korisničke izmene: dodavanje novog Presence potenciometra i promena magneta
+      final updatedControls = [
+        ...strat.controls,
+        const GearControlSpec(
+          id: 'custom_presence',
+          label: 'Presence / Clarity',
+          type: ControlType.knob,
+        ),
+      ];
+
+      final customModdedStrat = strat.copyWith(
+        name: 'Stratocaster Modded Custom',
+        controls: updatedControls,
+        isCustom: true,
+      );
+
+      expect(customModdedStrat.name, 'Stratocaster Modded Custom');
+      expect(customModdedStrat.controls.length, strat.controls.length + 1);
+      expect(customModdedStrat.controls.last.id, 'custom_presence');
+      expect(customModdedStrat.isCustom, isTrue);
+
+      // Provera serijalizacije izmenjene opreme
+      final json = customModdedStrat.toJson();
+      final revived = GearItem.fromJson(json);
+      expect(revived.name, 'Stratocaster Modded Custom');
+      expect(revived.controls.length, strat.controls.length + 1);
+      expect(revived.controls.last.label, 'Presence / Clarity');
     });
   });
 }

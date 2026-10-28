@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
+import '../services/i18n_service.dart';
 import '../services/storage_service.dart';
 import '../services/tone_engine_service.dart';
 import '../theme.dart';
@@ -45,10 +46,16 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadData();
+    I18nService.instance.currentLanguage.addListener(_onLanguageChanged);
+  }
+
+  void _onLanguageChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    I18nService.instance.currentLanguage.removeListener(_onLanguageChanged);
     _songController.dispose();
     super.dispose();
   }
@@ -67,6 +74,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _addGear(GearItem item) async {
     if (_userGear.any((g) => g.id == item.id)) return;
     final updated = [..._userGear, item];
+    setState(() => _userGear = updated);
+    await _storage.saveUserGear(updated);
+  }
+
+  Future<void> _updateGear(GearItem item) async {
+    final idx = _userGear.indexWhere((g) => g.id == item.id);
+    if (idx == -1) return;
+    final updated = List<GearItem>.from(_userGear);
+    updated[idx] = item;
     setState(() => _userGear = updated);
     await _storage.saveUserGear(updated);
   }
@@ -109,6 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
         songQuery: query,
         availableGear: _userGear,
         environment: _environment,
+        language: I18nService.instance.language,
       );
       if (!mounted) return;
       setState(() => _generating = false);
@@ -134,33 +151,112 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _showLanguagePicker() {
+    final i18n = I18nService.instance;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: RigColors.bgPrimary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: RigColors.border,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                i18n.languageSelectTitle,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: RigColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ...AppLanguage.values.map((lang) {
+                final isSelected = lang == i18n.language;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? RigColors.amber.withValues(alpha: 0.16)
+                        : RigColors.bgSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isSelected ? RigColors.amber : RigColors.border,
+                    ),
+                  ),
+                  child: ListTile(
+                    leading: Text(lang.flag, style: const TextStyle(fontSize: 22)),
+                    title: Text(
+                      lang.name,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                        color: isSelected ? RigColors.amberLight : RigColors.textPrimary,
+                      ),
+                    ),
+                    trailing: isSelected
+                        ? const Icon(LucideIcons.check, color: RigColors.amberLight, size: 20)
+                        : null,
+                    onTap: () async {
+                      Navigator.of(ctx).pop();
+                      await i18n.setLanguage(lang);
+                    },
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final i18n = I18nService.instance;
+
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 12,
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 28,
+              height: 28,
               decoration: BoxDecoration(
                 color: RigColors.amber.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: RigColors.amber.withValues(alpha: 0.45),
                 ),
               ),
               child: const Icon(
                 LucideIcons.slidersHorizontal,
-                size: 18,
+                size: 15,
                 color: RigColors.amber,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             const Text(
               'Rig',
               style: TextStyle(
-                fontSize: 20,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: RigColors.textPrimary,
               ),
@@ -168,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const Text(
               'Master',
               style: TextStyle(
-                fontSize: 20,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: RigColors.amber,
               ),
@@ -176,33 +272,67 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          // Birač jezika
           Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: RigColors.bgSurface,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: RigColors.border),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    LucideIcons.cpu,
-                    size: 12,
-                    color: RigColors.amberLight,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    ToneEngineService.activeConfiguredProviderLabel,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: RigColors.textSecondary,
+            padding: const EdgeInsets.only(right: 6),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: _showLanguagePicker,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: RigColors.bgSurface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: RigColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(i18n.language.flag, style: const TextStyle(fontSize: 12)),
+                    const SizedBox(width: 3),
+                    Text(
+                      i18n.language.code.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: RigColors.textPrimary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Tooltip(
+              message: ToneEngineService.activeConfiguredProviderLabel,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: RigColors.bgSurface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: RigColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      LucideIcons.cpu,
+                      size: 11,
+                      color: RigColors.amberLight,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      ToneEngineService.compactProviderLabel,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: RigColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -218,6 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   userGear: _userGear,
                   onAddGear: _addGear,
                   onRemoveGear: _removeGear,
+                  onUpdateGear: _updateGear,
                 ),
                 _buildSavedPresetsTab(),
               ],
@@ -228,9 +359,9 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: RigColors.bgSurface,
         indicatorColor: RigColors.amber.withValues(alpha: 0.2),
         destinations: [
-          const NavigationDestination(
-            icon: Icon(LucideIcons.sparkles),
-            label: 'Pronađi zvuk',
+          NavigationDestination(
+            icon: const Icon(LucideIcons.sparkles),
+            label: i18n.tabDialer,
           ),
           NavigationDestination(
             icon: Badge(
@@ -240,7 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
               textColor: const Color(0xFF111318),
               child: const Icon(LucideIcons.guitar),
             ),
-            label: 'Moja oprema',
+            label: i18n.tabGear,
           ),
           NavigationDestination(
             icon: Badge(
@@ -250,7 +381,7 @@ class _HomeScreenState extends State<HomeScreen> {
               textColor: const Color(0xFF111318),
               child: const Icon(LucideIcons.bookmark),
             ),
-            label: 'Sačuvano',
+            label: i18n.tabSaved,
           ),
         ],
       ),
@@ -258,6 +389,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildToneFinderTab() {
+    final i18n = I18nService.instance;
     final guitarsCount =
         _userGear.where((g) => g.category == GearCategory.guitar).length;
     final ampsCount =
@@ -285,9 +417,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'TVOJA RASPOLOŽIVA OPREMA',
-                        style: TextStyle(
+                      Text(
+                        i18n.activeGearSummary(guitarsCount, ampsCount, pedalsCount).toUpperCase(),
+                        style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
                           color: RigColors.amber,
@@ -296,7 +428,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        '$guitarsCount gitara • $ampsCount pojačala • $pedalsCount pedala',
+                        '$guitarsCount • $ampsCount • $pedalsCount',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -332,7 +464,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Izmeni',
+                        'Garage',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -361,18 +493,18 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Koju pesmu želiš da sviraš?',
-                style: TextStyle(
+              Text(
+                i18n.dialToneBtn,
+                style: const TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
                   color: RigColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 5),
-              const Text(
-                'Unesi naziv pesme, gitaristu ili stil (npr. "Comfortably Numb", "Master of Puppets", "Blues Solo") i dobićeš tačna podešavanja za svoju opremu.',
-                style: TextStyle(
+              Text(
+                i18n.appTagline,
+                style: const TextStyle(
                   fontSize: 13,
                   color: RigColors.textSecondary,
                   height: 1.35,
@@ -384,7 +516,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => _generateForSong(),
                 decoration: InputDecoration(
-                  hintText: 'Npr. Pink Floyd - Comfortably Numb...',
+                  hintText: i18n.songInputPlaceholder,
                   prefixIcon: const Icon(
                     LucideIcons.music,
                     size: 19,
@@ -412,9 +544,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
               const SizedBox(height: 14),
-              const Text(
-                'GDE SVIRAŠ (REŽIM GLASNOĆE)',
-                style: TextStyle(
+              Text(
+                i18n.selectEnvironmentLabel,
+                style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
                   color: RigColors.textMuted,
@@ -431,6 +563,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     PlayingEnvironment.studioHeadphones =>
                       LucideIcons.headphones,
                   };
+                  final label = switch (env) {
+                    PlayingEnvironment.bedroom => i18n.envBedroom,
+                    PlayingEnvironment.stageBand => i18n.envStage,
+                    PlayingEnvironment.studioHeadphones => i18n.envHeadphones,
+                  };
+
                   return Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(
@@ -466,7 +604,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                env.shortLabelSr,
+                                label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
@@ -513,8 +651,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       : const Icon(LucideIcons.slidersHorizontal, size: 18),
                   label: Text(
                     _generating
-                        ? 'Analiziram opremu i potenciometre...'
-                        : 'Podesi moju opremu',
+                        ? i18n.generatingBtn
+                        : i18n.dialToneBtn,
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
@@ -528,9 +666,9 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 20),
 
         // 3. Brzi predlozi poznatih pesama
-        const Text(
-          'BRZI PREDLOZI PESAMA',
-          style: TextStyle(
+        Text(
+          i18n.quickSuggestionsTitle,
+          style: const TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w800,
             color: RigColors.textMuted,
@@ -567,6 +705,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSavedPresetsTab() {
+    final i18n = I18nService.instance;
     if (_savedPresets.isEmpty) {
       return Center(
         child: Padding(
@@ -589,20 +728,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Nema sačuvanih preseta',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: RigColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Kada generišeš podešavanja za neku pesmu, klikni na "Sačuvaj" u gornjem desnom uglu da ti uvek budu dostupna offline.',
+              Text(
+                i18n.noSavedPresets,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                   color: RigColors.textSecondary,
                   height: 1.4,
                 ),

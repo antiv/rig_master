@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../constants/gear_catalog.dart';
 import '../models/gear_item.dart';
+import '../services/i18n_service.dart';
 import '../services/tone_engine_service.dart';
 import '../theme.dart';
 
@@ -12,14 +13,17 @@ class GearGarageScreen extends StatelessWidget {
     required this.userGear,
     required this.onAddGear,
     required this.onRemoveGear,
+    this.onUpdateGear,
   });
 
   final List<GearItem> userGear;
   final ValueChanged<GearItem> onAddGear;
   final ValueChanged<String> onRemoveGear;
+  final ValueChanged<GearItem>? onUpdateGear;
 
   @override
   Widget build(BuildContext context) {
+    final i18n = I18nService.instance;
     final guitars =
         userGear.where((g) => g.category == GearCategory.guitar).toList();
     final amps =
@@ -38,14 +42,18 @@ class GearGarageScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: RigColors.border),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(LucideIcons.slidersHorizontal, color: RigColors.amber, size: 20),
-              SizedBox(width: 12),
+              const Icon(
+                LucideIcons.slidersHorizontal,
+                color: RigColors.amber,
+                size: 20,
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Unesi svu opremu koju poseduješ. Kada zatražiš pesmu, RigMaster bira najbolju kombinaciju iz tvoje kolekcije i crta tačna podešavanja njenih potenciometara.',
-                  style: TextStyle(
+                  i18n.myGarageSubtitle,
+                  style: const TextStyle(
                     fontSize: 12.5,
                     color: RigColors.textSecondary,
                     height: 1.35,
@@ -60,6 +68,7 @@ class GearGarageScreen extends StatelessWidget {
         _buildCategorySection(
           context: context,
           category: GearCategory.guitar,
+          categoryLabel: i18n.categoryGuitars,
           items: guitars,
           accentColor: RigColors.guitarCyan,
           icon: LucideIcons.guitar,
@@ -69,6 +78,7 @@ class GearGarageScreen extends StatelessWidget {
         _buildCategorySection(
           context: context,
           category: GearCategory.amp,
+          categoryLabel: i18n.categoryAmps,
           items: amps,
           accentColor: RigColors.ampGold,
           icon: LucideIcons.speaker,
@@ -78,6 +88,7 @@ class GearGarageScreen extends StatelessWidget {
         _buildCategorySection(
           context: context,
           category: GearCategory.pedal,
+          categoryLabel: i18n.categoryPedals,
           items: pedals,
           accentColor: RigColors.pedalCrimson,
           icon: LucideIcons.slidersVertical,
@@ -89,10 +100,12 @@ class GearGarageScreen extends StatelessWidget {
   Widget _buildCategorySection({
     required BuildContext context,
     required GearCategory category,
+    required String categoryLabel,
     required List<GearItem> items,
     required Color accentColor,
     required IconData icon,
   }) {
+    final i18n = I18nService.instance;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -102,7 +115,7 @@ class GearGarageScreen extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '${category.pluralSr.toUpperCase()} (${items.length})',
+                '${categoryLabel.toUpperCase()} (${items.length})',
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w800,
@@ -115,7 +128,7 @@ class GearGarageScreen extends StatelessWidget {
               onPressed: () => _openAddGearSheet(context, category),
               icon: Icon(LucideIcons.plus, size: 15, color: accentColor),
               label: Text(
-                'Dodaj',
+                i18n.addBtn,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -138,7 +151,7 @@ class GearGarageScreen extends StatelessWidget {
             child: Column(
               children: [
                 Text(
-                  'Nemaš dodatu opremu u kategoriji ${category.pluralSr.toLowerCase()}.',
+                  'Nema opreme u kategoriji $categoryLabel.',
                   style: const TextStyle(
                     fontSize: 13,
                     color: RigColors.textMuted,
@@ -148,7 +161,7 @@ class GearGarageScreen extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: () => _openAddGearSheet(context, category),
                   icon: const Icon(LucideIcons.plus, size: 15),
-                  label: Text('Dodaj (${category.labelSr})'),
+                  label: Text('${i18n.addBtn} ($categoryLabel)'),
                 ),
               ],
             ),
@@ -169,35 +182,55 @@ class GearGarageScreen extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.fullName,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: RigColors.textPrimary,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: onUpdateGear != null
+                              ? () => _openEditGearSheet(context, item)
+                              : null,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.fullName,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: RigColors.textPrimary,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              item.subType,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: accentColor,
+                              const SizedBox(height: 2),
+                              Text(
+                                item.subType,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: accentColor,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
+                      if (onUpdateGear != null)
+                        IconButton(
+                          onPressed: () => _openEditGearSheet(context, item),
+                          tooltip: i18n.editGearTitle,
+                          icon: const Icon(
+                            LucideIcons.pencil,
+                            size: 16,
+                            color: RigColors.amberLight,
+                          ),
+                        ),
                       IconButton(
                         onPressed: () => onRemoveGear(item.id),
-                        tooltip: 'Ukloni iz opreme',
+                        tooltip: 'Ukloni',
                         icon: const Icon(
                           LucideIcons.trash2,
-                          size: 17,
+                          size: 16,
                           color: RigColors.textMuted,
                         ),
                       ),
@@ -253,8 +286,435 @@ class GearGarageScreen extends StatelessWidget {
       ),
     );
   }
+
+  void _openEditGearSheet(BuildContext context, GearItem item) {
+    if (onUpdateGear == null) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RigColors.bgPrimary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => _EditGearBottomSheet(
+        item: item,
+        onUpdate: onUpdateGear!,
+      ),
+    );
+  }
 }
 
+// =============================================================================
+// MODAL ZA IZMENU OPREME I SVIH NJENIH ELEMENATA / KONTROLA
+// =============================================================================
+class _EditGearBottomSheet extends StatefulWidget {
+  const _EditGearBottomSheet({
+    required this.item,
+    required this.onUpdate,
+  });
+
+  final GearItem item;
+  final ValueChanged<GearItem> onUpdate;
+
+  @override
+  State<_EditGearBottomSheet> createState() => _EditGearBottomSheetState();
+}
+
+class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
+  late final TextEditingController _brandCtrl;
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _subTypeCtrl;
+  late final TextEditingController _descriptionCtrl;
+  late List<_EditableControl> _controls;
+
+  @override
+  void initState() {
+    super.initState();
+    _brandCtrl = TextEditingController(text: widget.item.brand);
+    _nameCtrl = TextEditingController(text: widget.item.name);
+    _subTypeCtrl = TextEditingController(text: widget.item.subType);
+    _descriptionCtrl = TextEditingController(text: widget.item.description);
+
+    _controls = widget.item.controls.map((c) {
+      return _EditableControl(
+        id: c.id,
+        labelCtrl: TextEditingController(text: c.label),
+        type: c.type,
+        optionsCtrl: TextEditingController(text: c.options.join(', ')),
+      );
+    }).toList();
+  }
+
+  @override
+  void dispose() {
+    _brandCtrl.dispose();
+    _nameCtrl.dispose();
+    _subTypeCtrl.dispose();
+    _descriptionCtrl.dispose();
+    for (final c in _controls) {
+      c.labelCtrl.dispose();
+      c.optionsCtrl.dispose();
+    }
+    super.dispose();
+  }
+
+  void _addControl() {
+    setState(() {
+      _controls.add(
+        _EditableControl(
+          id: 'ctrl_${DateTime.now().millisecondsSinceEpoch}_${_controls.length}',
+          labelCtrl: TextEditingController(text: 'Nova kontrola'),
+          type: ControlType.knob,
+          optionsCtrl: TextEditingController(),
+        ),
+      );
+    });
+  }
+
+  void _removeControl(int index) {
+    setState(() {
+      final removed = _controls.removeAt(index);
+      removed.labelCtrl.dispose();
+      removed.optionsCtrl.dispose();
+    });
+  }
+
+  void _saveChanges() {
+    final i18n = I18nService.instance;
+    final name = _nameCtrl.text.trim();
+    final effectiveName = name.isNotEmpty ? name : widget.item.name;
+
+    final updatedControls = <GearControlSpec>[];
+    for (var i = 0; i < _controls.length; i++) {
+      final ec = _controls[i];
+      final lbl = ec.labelCtrl.text.trim();
+      final finalLabel = lbl.isNotEmpty ? lbl : 'Kontrola ${i + 1}';
+      final options = ec.optionsCtrl.text
+          .split(',')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+
+      updatedControls.add(
+        GearControlSpec(
+          id: ec.id.isNotEmpty
+              ? ec.id
+              : 'ctrl_${finalLabel.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}',
+          label: finalLabel,
+          type: ec.type,
+          options: options,
+        ),
+      );
+    }
+
+    final updatedItem = widget.item.copyWith(
+      brand: _brandCtrl.text.trim(),
+      name: effectiveName,
+      subType: _subTypeCtrl.text.trim(),
+      description: _descriptionCtrl.text.trim(),
+      controls: updatedControls,
+      isCustom: true,
+    );
+
+    widget.onUpdate(updatedItem);
+    Navigator.of(context).pop();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(i18n.gearUpdatedNotification),
+        backgroundColor: RigColors.bgCard,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i18n = I18nService.instance;
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.90,
+      minChildSize: 0.55,
+      maxChildSize: 0.95,
+      builder: (context, scrollController) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 14,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Ručica modala
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: RigColors.border,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      i18n.editGearTitle,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: RigColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(LucideIcons.x, size: 20),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: ListView(
+                  controller: scrollController,
+                  children: [
+                    // Marka i Model
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _brandCtrl,
+                            decoration: InputDecoration(
+                              labelText: i18n.brandFieldLabel,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: _nameCtrl,
+                            decoration: InputDecoration(
+                              labelText: i18n.modelFieldLabel,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Tip / Magneti
+                    TextField(
+                      controller: _subTypeCtrl,
+                      decoration: InputDecoration(
+                        labelText: i18n.subTypeFieldLabel,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Opis
+                    TextField(
+                      controller: _descriptionCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Opis opreme / Napomene',
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // KONTROLE
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          i18n.controlsSectionTitle,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: RigColors.amber,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: _addControl,
+                          icon: const Icon(LucideIcons.plus, size: 14),
+                          label: Text(
+                            i18n.addControlBtn,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Lista kontrola
+                    for (var i = 0; i < _controls.length; i++) ...[
+                      _buildControlEditCard(i),
+                      const SizedBox(height: 10),
+                    ],
+
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: FilledButton.icon(
+                        onPressed: _saveChanges,
+                        icon: const Icon(LucideIcons.save, size: 18),
+                        label: Text(
+                          i18n.saveChangesBtn,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildControlEditCard(int index) {
+    final i18n = I18nService.instance;
+    final ctrl = _controls[index];
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: RigColors.bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: RigColors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: TextField(
+                  controller: ctrl.labelCtrl,
+                  decoration: InputDecoration(
+                    labelText: i18n.controlNameLabel,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: DropdownButtonFormField<ControlType>(
+                  initialValue: ctrl.type,
+                  decoration: InputDecoration(
+                    labelText: i18n.controlTypeLabel,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: ControlType.knob,
+                      child: Text(
+                        i18n.controlTypeKnob,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: ControlType.selector,
+                      child: Text(
+                        i18n.controlTypeSelector,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: ControlType.switchToggle,
+                      child: Text(
+                        i18n.controlTypeSwitch,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    if (val == null) return;
+                    setState(() {
+                      ctrl.type = val;
+                      if (val != ControlType.knob &&
+                          ctrl.optionsCtrl.text.trim().isEmpty) {
+                        ctrl.optionsCtrl.text = val == ControlType.selector
+                            ? 'Clean, Crunch, Lead'
+                            : 'Off, On';
+                      }
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                onPressed: () => _removeControl(index),
+                tooltip: 'Obriši kontrolu',
+                icon: const Icon(
+                  LucideIcons.trash2,
+                  size: 16,
+                  color: RigColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+          if (ctrl.type != ControlType.knob) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: ctrl.optionsCtrl,
+              decoration: InputDecoration(
+                labelText: i18n.selectorOptionsLabel,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _EditableControl {
+  _EditableControl({
+    required this.id,
+    required this.labelCtrl,
+    required this.type,
+    required this.optionsCtrl,
+  });
+
+  String id;
+  TextEditingController labelCtrl;
+  ControlType type;
+  TextEditingController optionsCtrl;
+}
+
+// =============================================================================
+// MODAL ZA DODAVANJE OPREME (KATALOG ILI RUČNO / AI)
+// =============================================================================
 class _AddGearBottomSheet extends StatefulWidget {
   const _AddGearBottomSheet({
     required this.initialCategory,
@@ -303,48 +763,71 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
     _customDescription = 'Ručno dodata oprema';
     switch (cat) {
       case GearCategory.guitar:
+        _brandCtrl.text = 'Custom';
+        _nameCtrl.text = 'Stratocaster Copy';
         _subTypeCtrl.text = 'Single-Coil (SSS) / Strat';
         _customKnobsCtrl.text = 'Volume, Tone 1, Tone 2';
       case GearCategory.amp:
+        _brandCtrl.text = 'Custom';
+        _nameCtrl.text = 'Practice Combo Amp';
         _subTypeCtrl.text = 'Combo / Head';
         _customKnobsCtrl.text = 'Gain, Bass, Middle, Treble, Reverb, Volume';
       case GearCategory.pedal:
+        _brandCtrl.text = 'No-Name';
+        _nameCtrl.text = 'Overdrive';
         _subTypeCtrl.text = 'Overdrive';
         _customKnobsCtrl.text = 'Drive, Tone, Level';
     }
   }
 
-  List<({String label, String subType, String knobs, bool coilSplit})>
-      _templatesForCategory(GearCategory cat) {
+  List<
+      ({
+        String label,
+        String defaultBrand,
+        String defaultName,
+        String subType,
+        String knobs,
+        bool coilSplit
+      })> _templatesForCategory(GearCategory cat) {
     switch (cat) {
       case GearCategory.guitar:
         return const [
           (
             label: 'Strat kopija (SSS - 3 singla)',
+            defaultBrand: 'Kopija / Custom',
+            defaultName: 'Stratocaster Copy',
             subType: 'Single-Coil (SSS)',
             knobs: 'Volume, Tone (Neck), Tone (Middle)',
             coilSplit: false,
           ),
           (
             label: 'HH + Push/Pull Coil-Split',
+            defaultBrand: 'Custom',
+            defaultName: 'HH Superstrat (Coil-Split)',
             subType: 'HH + Push/Pull Coil-Split',
             knobs: 'Bridge Vol, Neck Vol, Master Tone',
             coilSplit: true,
           ),
           (
             label: 'Superstrat (HSS)',
+            defaultBrand: 'Custom',
+            defaultName: 'HSS Superstrat',
             subType: 'HSS Superstrat',
             knobs: 'Volume, Tone',
             coilSplit: false,
           ),
           (
             label: 'Les Paul / SG kopija (HH)',
+            defaultBrand: 'Kopija / Custom',
+            defaultName: 'Les Paul Copy',
             subType: 'Dual Humbucker (HH)',
             knobs: 'Neck Vol, Neck Tone, Bridge Vol, Bridge Tone',
             coilSplit: false,
           ),
           (
             label: 'Tele kopija (SS)',
+            defaultBrand: 'Kopija / Custom',
+            defaultName: 'Telecaster Copy',
             subType: 'Single-Coil (SS) Tele',
             knobs: 'Volume, Tone',
             coilSplit: false,
@@ -354,18 +837,24 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
         return const [
           (
             label: 'Sobno pojačalo (Clean/Drive)',
+            defaultBrand: 'Generic',
+            defaultName: 'Practice Combo Amp',
             subType: 'Solid-State Practice Combo',
             knobs: 'Gain, Bass, Middle, Treble, Volume',
             coilSplit: false,
           ),
           (
             label: 'Lampaško Combo',
+            defaultBrand: 'Custom',
+            defaultName: 'Tube Combo Amp',
             subType: 'Tube Combo Amp',
             knobs: 'Gain, Bass, Middle, Treble, Reverb, Master',
             coilSplit: false,
           ),
           (
             label: 'High-Gain / Višekanalno',
+            defaultBrand: 'Custom',
+            defaultName: 'High-Gain Head',
             subType: 'High-Gain Multi-Channel',
             knobs: 'Gain, Bass, Middle, Treble, Presence, Master',
             coilSplit: false,
@@ -375,30 +864,40 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
         return const [
           (
             label: 'No-name Overdrive',
+            defaultBrand: 'No-Name',
+            defaultName: 'Overdrive',
             subType: 'Overdrive',
             knobs: 'Drive, Tone, Level',
             coilSplit: false,
           ),
           (
             label: 'No-name Distortion',
+            defaultBrand: 'No-Name',
+            defaultName: 'Distortion',
             subType: 'Hard-Clipping Distortion',
             knobs: 'Distortion, Tone, Level',
             coilSplit: false,
           ),
           (
             label: 'No-name Fuzz',
+            defaultBrand: 'No-Name',
+            defaultName: 'Fuzz',
             subType: 'Fuzz',
             knobs: 'Sustain, Tone, Volume',
             coilSplit: false,
           ),
           (
             label: 'No-name Delay / Echo',
+            defaultBrand: 'No-Name',
+            defaultName: 'Delay / Echo',
             subType: 'Analog / Digital Delay',
             knobs: 'Mix, Feedback, Time',
             coilSplit: false,
           ),
           (
             label: 'No-name Chorus',
+            defaultBrand: 'No-Name',
+            defaultName: 'Chorus',
             subType: 'Chorus / Modulation',
             knobs: 'Rate, Depth, Level',
             coilSplit: false,
@@ -408,9 +907,8 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
   }
 
   Future<void> _identifyWithAi([String? queryOverride]) async {
-    final q = (queryOverride ??
-            '${_brandCtrl.text.trim()} ${_nameCtrl.text.trim()}'.trim())
-        .trim();
+    final q = queryOverride ??
+        '${_brandCtrl.text.trim()} ${_nameCtrl.text.trim()}'.trim();
     if (q.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -474,6 +972,8 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final i18n = I18nService.instance;
+
     final catalogItems = kBuiltInGearCatalog.where((item) {
       if (item.category != _category) return false;
       if (_search.trim().isEmpty) return true;
@@ -485,9 +985,9 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
 
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.85,
+      initialChildSize: 0.88,
       minChildSize: 0.55,
-      maxChildSize: 0.94,
+      maxChildSize: 0.95,
       builder: (context, scrollController) {
         return Padding(
           padding: EdgeInsets.only(
@@ -512,21 +1012,25 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
               ),
               const SizedBox(height: 14),
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Dodaj u Moju opremu',
-                      style: TextStyle(
+                      i18n.addEquipmentTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                         color: RigColors.textPrimary,
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('Katalog')),
-                      ButtonSegment(value: true, label: Text('Ručni / AI')),
+                    segments: [
+                      ButtonSegment(value: false, label: Text(i18n.tabCatalog)),
+                      ButtonSegment(value: true, label: Text(i18n.tabManualAi)),
                     ],
                     selected: {_customMode},
                     onSelectionChanged: (s) =>
@@ -540,6 +1044,12 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
               Row(
                 children: GearCategory.values.map((cat) {
                   final selected = cat == _category;
+                  final label = cat == GearCategory.guitar
+                      ? i18n.categoryGuitars
+                      : (cat == GearCategory.amp
+                          ? i18n.categoryAmps
+                          : i18n.categoryPedals);
+
                   return Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -556,7 +1066,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                         },
                         label: Center(
                           child: Text(
-                            cat.pluralSr,
+                            label,
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               color: selected
@@ -575,10 +1085,9 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
               if (!_customMode) ...[
                 TextField(
                   onChanged: (v) => setState(() => _search = v),
-                  decoration: const InputDecoration(
-                    hintText:
-                        'Pretraži marku ili model (npr. Kramer, Fender, TS9)...',
-                    prefixIcon: Icon(LucideIcons.search, size: 18),
+                  decoration: InputDecoration(
+                    hintText: i18n.searchPlaceholder,
+                    prefixIcon: const Icon(LucideIcons.search, size: 18),
                   ),
                 ),
                 if (_search.trim().isNotEmpty) ...[
@@ -608,7 +1117,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Nema u katalogu? AI Prepoznaj karakteristike za "${_search.trim()}"',
+                              'Nema u katalogu? AI Prepoznaj za "${_search.trim()}"',
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
@@ -677,7 +1186,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                                     widget.onAdd(item);
                                     setState(() => _ownedIds.add(item.id));
                                   },
-                            child: Text(alreadyOwned ? 'Dodato ✓' : 'Dodaj'),
+                            child: Text(alreadyOwned ? i18n.addedBtn : i18n.addBtn),
                           ),
                         ),
                       );
@@ -690,9 +1199,9 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                     controller: scrollController,
                     children: [
                       // Brzi šabloni za kopije i no-name opremu
-                      const Text(
-                        'BRZI ŠABLONI (KOPIJE I NO-NAME OPREMA)',
-                        style: TextStyle(
+                      Text(
+                        i18n.quickTemplatesTitle,
+                        style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
                           color: RigColors.textMuted,
@@ -719,6 +1228,8 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                                 onPressed: () {
                                   setState(() {
                                     _aiDetectedControls = null;
+                                    _brandCtrl.text = tpl.defaultBrand;
+                                    _nameCtrl.text = tpl.defaultName;
                                     _subTypeCtrl.text = tpl.subType;
                                     _customKnobsCtrl.text = tpl.knobs;
                                     _hasCoilSplit = tpl.coilSplit;
@@ -735,8 +1246,8 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                           Expanded(
                             child: TextField(
                               controller: _brandCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Marka (npr. Kramer, RotmanStraus)',
+                              decoration: InputDecoration(
+                                labelText: i18n.brandFieldLabel,
                               ),
                             ),
                           ),
@@ -744,8 +1255,8 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                           Expanded(
                             child: TextField(
                               controller: _nameCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Model (npr. Assault FR, Strat)',
+                              decoration: InputDecoration(
+                                labelText: i18n.modelFieldLabel,
                               ),
                             ),
                           ),
@@ -777,8 +1288,8 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                               : const Icon(LucideIcons.sparkles, size: 16),
                           label: Text(
                             _identifyingAi
-                                ? 'AI traži specifikacije i potenciometre...'
-                                : 'AI Prepoznaj karakteristike i kontrole modela',
+                                ? i18n.aiIdentifyingProgress
+                                : i18n.aiIdentifyBtn,
                             style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
@@ -789,18 +1300,17 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: _subTypeCtrl,
-                        decoration: const InputDecoration(
-                          labelText:
-                              'Tip / Magneti (npr. HH + Coil-Split, SSS Strat, Overdrive)',
+                        decoration: InputDecoration(
+                          labelText: i18n.subTypeFieldLabel,
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _customKnobsCtrl,
                         onChanged: (_) => _aiDetectedControls = null,
-                        decoration: const InputDecoration(
-                          labelText: 'Potenciometri (odvojeni zarezom)',
-                          helperText: 'Npr: Bridge Vol, Neck Vol, Master Tone',
+                        decoration: InputDecoration(
+                          labelText: i18n.knobsFieldLabel,
+                          helperText: i18n.knobsFieldHelper,
                         ),
                       ),
                       if (_category == GearCategory.guitar) ...[
@@ -828,17 +1338,17 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                               }
                             });
                           },
-                          title: const Text(
-                            'Push-Pull Coil-Split (Single-Coil mod)',
-                            style: TextStyle(
+                          title: Text(
+                            i18n.coilSplitSwitchTitle,
+                            style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: RigColors.textPrimary,
                             ),
                           ),
-                          subtitle: const Text(
-                            'Gasi jedan kalem hambakera tako da radi kao Single-Coil',
-                            style: TextStyle(
+                          subtitle: Text(
+                            i18n.coilSplitSwitchSubtitle,
+                            style: const TextStyle(
                               fontSize: 11.5,
                               color: RigColors.textSecondary,
                             ),
@@ -852,15 +1362,16 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                         child: FilledButton.icon(
                           onPressed: _saveCustomGear,
                           icon: const Icon(LucideIcons.plus, size: 18),
-                          label: const Text(
-                            'Sačuvaj i dodaj u Moju opremu',
-                            style: TextStyle(
+                          label: Text(
+                            i18n.saveGearBtn,
+                            style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
                       ),
+                      const SizedBox(height: 16),
                     ],
                   ),
                 ),
@@ -873,10 +1384,16 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
   }
 
   void _saveCustomGear() {
-    final name = _nameCtrl.text.trim();
-    if (name.isEmpty) return;
+    final enteredName = _nameCtrl.text.trim();
+    final enteredBrand = _brandCtrl.text.trim();
 
-    final brand = _brandCtrl.text.trim();
+    // Pametno popunjavanje naziva ako je ostao prazan (npr. nakon izbora šablona)
+    final fallbackName = _subTypeCtrl.text.trim().isNotEmpty
+        ? _subTypeCtrl.text.trim()
+        : 'Korisnički ${_category.labelSr}';
+    final name = enteredName.isNotEmpty ? enteredName : fallbackName;
+    final brand = enteredBrand.isNotEmpty ? enteredBrand : 'Custom';
+
     final subType = _subTypeCtrl.text.trim().isEmpty
         ? _category.labelSr
         : _subTypeCtrl.text.trim();
@@ -975,5 +1492,12 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
 
     widget.onAdd(customItem);
     Navigator.of(context).pop();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${customItem.fullName} je uspešno dodat u opremu!'),
+        backgroundColor: RigColors.bgCard,
+      ),
+    );
   }
 }

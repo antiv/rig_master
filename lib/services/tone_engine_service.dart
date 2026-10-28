@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../constants/gear_catalog.dart';
 import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
+import 'i18n_service.dart';
 
 const String _mateBaseUrlEnv = String.fromEnvironment(
   'MATE_BASE_URL',
@@ -85,10 +86,21 @@ class ToneEngineService {
     return 'Lokalni Engine (Offline)';
   }
 
+  static String get compactProviderLabel {
+    if (_activeMateToken.isNotEmpty) {
+      return 'MATE AI';
+    }
+    if (_activeGeminiApiKey.isNotEmpty) {
+      return 'Gemini';
+    }
+    return 'Offline';
+  }
+
   Future<SongRigPreset> generatePreset({
     required String songQuery,
     required List<GearItem> availableGear,
     PlayingEnvironment environment = PlayingEnvironment.bedroom,
+    AppLanguage language = AppLanguage.sr,
   }) async {
     final guitars =
         availableGear.where((g) => g.category == GearCategory.guitar).toList();
@@ -109,6 +121,7 @@ class ToneEngineService {
       amps: amps,
       pedals: pedals,
       environment: environment,
+      language: language,
     );
     if (aiPreset != null) return aiPreset;
 
@@ -291,11 +304,25 @@ ${jsonEncode(schema)}
     required List<GearItem> amps,
     required List<GearItem> pedals,
     required PlayingEnvironment environment,
+    required AppLanguage language,
   }) async {
     final gearManifest = {
       'guitars': guitars.map((g) => g.toJson()).toList(),
       'amps': amps.map((a) => a.toJson()).toList(),
       'pedals': pedals.map((p) => p.toJson()).toList(),
+    };
+
+    final langRule = switch (language) {
+      AppLanguage.en =>
+        'Write all descriptions (whyThisGear, gainStagingStrategy, playingTips, section names, and tips) in clear, professional English.',
+      AppLanguage.de =>
+        'Schreibe alle Beschreibungen (whyThisGear, gainStagingStrategy, playingTips, Sektionsnamen und Tipps) auf professionellem Deutsch.',
+      AppLanguage.fr =>
+        'Rédigez toutes les descriptions (whyThisGear, gainStagingStrategy, playingTips, noms de sections et conseils) en français professionnel.',
+      AppLanguage.es =>
+        'Escribe todas las descripciones (whyThisGear, gainStagingStrategy, playingTips, nombres de sección y consejos) en español claro y profesional.',
+      AppLanguage.sr =>
+        'Sve opise (whyThisGear, gainStagingStrategy, playingTips, description, tip) piši na jasnom srpskom jeziku (latinica).',
     };
 
     final prompt = '''
@@ -321,7 +348,7 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
    - Za "Bina / Bend": postavi viši Master Volume (6.5–8.0) i `50W` ili `100W`, pojačaj srednje tonove (`Middle: 6.5–8.0`), blago spusti Gain za bolju definiciju i smanji Bass da se ne sudara sa basistom.
    - Za "Slušalice / Studio": postavi umeren Presence/Treble (4.5–5.5) da ne para uši na slušalicama i obogati prostornu sliku (Delay/Reverb).
 5. Kreiraj 3 sekcije pesme (npr. "Clean / Uvod", "Ritam / Riff", "Lead / Solo") prilagođene konkretnoj pesmi.
-6. Sve opise (`whyThisGear`, `gainStagingStrategy`, `playingTips`, `description`, `tip`) piši na jasnom srpskom jeziku (latinica).
+6. $langRule
 ''';
 
     final llmResult = await _callLlmStructured(

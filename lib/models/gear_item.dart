@@ -50,6 +50,24 @@ class GearControlSpec {
   final double max;
   final List<String> options;
 
+  GearControlSpec copyWith({
+    String? id,
+    String? label,
+    ControlType? type,
+    double? min,
+    double? max,
+    List<String>? options,
+  }) {
+    return GearControlSpec(
+      id: id ?? this.id,
+      label: label ?? this.label,
+      type: type ?? this.type,
+      min: min ?? this.min,
+      max: max ?? this.max,
+      options: options ?? this.options,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'label': label,
@@ -101,6 +119,28 @@ class GearItem {
   final bool isCustom;
 
   String get fullName => brand.isEmpty ? name : '$brand $name';
+
+  GearItem copyWith({
+    String? id,
+    String? name,
+    String? brand,
+    GearCategory? category,
+    String? subType,
+    List<GearControlSpec>? controls,
+    String? description,
+    bool? isCustom,
+  }) {
+    return GearItem(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      brand: brand ?? this.brand,
+      category: category ?? this.category,
+      subType: subType ?? this.subType,
+      controls: controls ?? this.controls,
+      description: description ?? this.description,
+      isCustom: isCustom ?? this.isCustom,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,

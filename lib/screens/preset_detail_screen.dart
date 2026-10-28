@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../models/rig_preset.dart';
+import '../services/i18n_service.dart';
 import '../theme.dart';
 import '../widgets/gear_setup_card.dart';
 
@@ -29,11 +30,11 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
   void initState() {
     super.initState();
     _saved = widget.isSaved;
-    // Ako postoji "Ritam" (druga sekcija), prikaži prvo prvu sekciju ali omogući lak prelaz.
   }
 
   @override
   Widget build(BuildContext context) {
+    final i18n = I18nService.instance;
     final preset = widget.preset;
     final sections = preset.sections;
     final currentSection = sections.isNotEmpty
@@ -42,9 +43,9 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Podešavanje opreme',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        title: Text(
+          i18n.gearSetupTitle,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         actions: [
           Padding(
@@ -66,7 +67,7 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
                 size: 17,
               ),
               label: Text(
-                _saved ? 'Sačuvano' : 'Sačuvaj',
+                _saved ? i18n.savedBadge : i18n.saveBtn,
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -80,7 +81,7 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
         children: [
           // 1. Kartica pesme i obrazloženje izbora opreme
-          _buildSongOverviewCard(preset),
+          _buildSongOverviewCard(context, preset),
           const SizedBox(height: 14),
 
           // 2. Redosled povezivanja (Signal Chain)
@@ -90,7 +91,7 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
           // 3. Tabovi za delove pesme (Clean/Uvod, Ritam, Solo...)
           if (sections.isNotEmpty) ...[
             const Text(
-              'DELOVI PESME (IZABERI SEKCIJU)',
+              'DELOVI PESME (SECTIONS)',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
@@ -175,28 +176,23 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
               ),
 
             // Gitara
-            GearSetupCard(setup: currentSection.guitarSetup),
+            GearSetupCard(
+              setup: currentSection.guitarSetup,
+            ),
+            const SizedBox(height: 14),
 
             // Pojačalo
-            GearSetupCard(setup: currentSection.ampSetup),
+            GearSetupCard(
+              setup: currentSection.ampSetup,
+            ),
+            const SizedBox(height: 14),
 
             // Pedale
-            if (currentSection.pedalSetups.isNotEmpty) ...[
-              const Padding(
-                padding: EdgeInsets.only(top: 6, bottom: 10),
-                child: Text(
-                  'PEDALE I EFEKTI U OVOJ SEKCIJI',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: RigColors.textMuted,
-                    letterSpacing: 0.7,
-                  ),
-                ),
+            for (final p in currentSection.pedalSetups) ...[
+              GearSetupCard(
+                setup: p,
               ),
-              ...currentSection.pedalSetups.map(
-                (p) => GearSetupCard(setup: p),
-              ),
+              const SizedBox(height: 14),
             ],
           ],
         ],
@@ -204,12 +200,13 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
     );
   }
 
-  Widget _buildSongOverviewCard(SongRigPreset preset) {
+  Widget _buildSongOverviewCard(BuildContext context, SongRigPreset preset) {
+    final i18n = I18nService.instance;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: RigColors.bgSurface,
-        borderRadius: BorderRadius.circular(18),
+        color: RigColors.bgCard,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: RigColors.border),
       ),
       child: Column(
@@ -244,6 +241,7 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 9,
@@ -274,11 +272,16 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _buildMetaPill(LucideIcons.music, preset.genreOrVibe),
-              _buildMetaPill(LucideIcons.slidersVertical, 'Štim: ${preset.tuning}'),
+              _buildMetaPill(context, LucideIcons.music, preset.genreOrVibe),
               _buildMetaPill(
+                context,
+                LucideIcons.slidersVertical,
+                '${i18n.tuningLabel}: ${preset.tuning}',
+              ),
+              _buildMetaPill(
+                context,
                 LucideIcons.volume2,
-                'Režim: ${preset.playingEnvironment.shortLabelSr}',
+                '${i18n.modeLabel}: ${preset.playingEnvironment.shortLabelSr}',
               ),
             ],
           ),
@@ -286,9 +289,9 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
             const SizedBox(height: 14),
             const Divider(color: RigColors.borderSubtle, height: 1),
             const SizedBox(height: 12),
-            const Text(
-              'ZAŠTO OVA KOMBINACIJA OPREME',
-              style: TextStyle(
+            Text(
+              i18n.whyThisGearTitle,
+              style: const TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 color: RigColors.amber,
@@ -307,9 +310,9 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
           ],
           if (preset.gainStagingStrategy.trim().isNotEmpty) ...[
             const SizedBox(height: 12),
-            const Text(
-              'GAIN-STAGING I AKUSTIKA PROSTORA',
-              style: TextStyle(
+            Text(
+              i18n.gainStagingTitle,
+              style: const TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 color: RigColors.pedalCrimson,
@@ -328,9 +331,9 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
           ],
           if (preset.playingTips.trim().isNotEmpty) ...[
             const SizedBox(height: 12),
-            const Text(
-              'TEHNIKA I SAVETI ZA SVIRANJE',
-              style: TextStyle(
+            Text(
+              i18n.playingTipsTitle,
+              style: const TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 color: RigColors.guitarCyan,
@@ -352,8 +355,10 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
     );
   }
 
-  Widget _buildMetaPill(IconData icon, String text) {
+  Widget _buildMetaPill(BuildContext context, IconData icon, String text) {
+    final maxPillWidth = MediaQuery.sizeOf(context).width - 64;
     return Container(
+      constraints: BoxConstraints(maxWidth: maxPillWidth > 120 ? maxPillWidth : 120),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: RigColors.bgCard,
@@ -365,12 +370,15 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
         children: [
           Icon(icon, size: 13, color: RigColors.textSecondary),
           const SizedBox(width: 6),
-          Text(
-            text,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: RigColors.textPrimary,
+          Flexible(
+            child: Text(
+              text,
+              softWrap: true,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: RigColors.textPrimary,
+              ),
             ),
           ),
         ],
