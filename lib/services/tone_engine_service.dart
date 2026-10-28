@@ -467,16 +467,24 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
 
   _AmpArchitecture _classifyAmpArchitecture(GearItem amp) {
     final text = '${amp.brand} ${amp.name} ${amp.subType}'.toLowerCase();
-    if (text.contains('twin reverb') ||
+    if (text.contains('twin') ||
         text.contains('blues junior') ||
         text.contains('deluxe reverb') ||
+        text.contains('hot rod') ||
+        text.contains('princeton') ||
+        text.contains('bassman') ||
+        text.contains('jc-120') ||
+        text.contains('jazz chorus') ||
         text.contains('clean')) {
       return _AmpArchitecture.cleanPedalPlatform;
     }
     if (text.contains('ac30') ||
+        text.contains('ac15') ||
         text.contains('vox') ||
         text.contains('jcm800') ||
-        text.contains('plexi')) {
+        text.contains('plexi') ||
+        text.contains('tiny terror') ||
+        text.contains('rocker 15')) {
       return _AmpArchitecture.crunchTube;
     }
     return _AmpArchitecture.multiChannelOrModeling;
@@ -561,8 +569,11 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
           (name.contains('mesa') ||
               name.contains('peavey') ||
               name.contains('6505') ||
+              name.contains('5150') ||
+              name.contains('soldano') ||
               name.contains('marshall') ||
               name.contains('katana') ||
+              name.contains('spark') ||
               name.contains('blackstar'))) {
         return a;
       }
@@ -570,14 +581,20 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
           (name.contains('marshall') ||
               name.contains('orange') ||
               name.contains('vox') ||
-              name.contains('katana'))) {
+              name.contains('plexi') ||
+              name.contains('katana') ||
+              name.contains('thr'))) {
         return a;
       }
       if ((profile.style == _ToneStyle.cleanSparkle ||
               profile.style == _ToneStyle.bluesOverdrive) &&
           (name.contains('fender') ||
+              name.contains('roland') ||
+              name.contains('jc-120') ||
               name.contains('vox') ||
-              name.contains('katana'))) {
+              name.contains('katana') ||
+              name.contains('thr') ||
+              name.contains('spark'))) {
         return a;
       }
     }
@@ -602,7 +619,7 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
     // Compressor za clean/funk/Gilmour
     if (profile.style == _ToneStyle.cleanSparkle ||
         profile.style == _ToneStyle.ambientLead) {
-      final comp = findByKeywords(['comp']);
+      final comp = findByKeywords(['comp', 'keeley', 'cs-3', 'dyna']);
       if (comp != null) selected.add(comp);
     }
 
@@ -611,31 +628,70 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
     // - Ako imamo Clean Pedal-Platform pojačalo (npr. Fender), prioritet za metal/grunge ima Distortion/RAT/Muff.
     if (profile.style == _ToneStyle.ambientLead) {
       final fuzzOrDist = findByKeywords(
-        ['muff', 'fuzz', 'rat', 'ds-1', 'dist', 'ts9', 'sd-1'],
+        ['muff', 'fuzz', 'rat', 'ds-1', 'dist', 'ts9', 'sd-1', 'ocd'],
       );
       if (fuzzOrDist != null) selected.add(fuzzOrDist);
     } else if (profile.style == _ToneStyle.highGainMetal &&
         ampArch == _AmpArchitecture.multiChannelOrModeling) {
       final tightBoost = findByKeywords(
-        ['ts9', 'screamer', 'sd-1', 'klon', 'tumnus', 'overdrive', 'rat', 'ds-1'],
+        [
+          'ts9',
+          'screamer',
+          'sd-1',
+          'klon',
+          'tumnus',
+          'soul food',
+          'spark',
+          'ep booster',
+          'overdrive',
+          'rat',
+          'metal zone',
+          'hm-2',
+        ],
       );
       if (tightBoost != null) selected.add(tightBoost);
     } else if (profile.style == _ToneStyle.grungeAlt ||
         profile.style == _ToneStyle.highGainMetal ||
         ampArch == _AmpArchitecture.cleanPedalPlatform) {
       final dist = findByKeywords(
-        ['ds-1', 'rat', 'muff', 'dist', 'ts9', 'sd-1', 'bd-2', 'od'],
+        [
+          'ds-1',
+          'rat',
+          'muff',
+          'dist',
+          'metal zone',
+          'hm-2',
+          'ocd',
+          'ts9',
+          'sd-1',
+          'bd-2',
+          'od',
+        ],
       );
       if (dist != null) selected.add(dist);
     } else {
       final od = findByKeywords(
-        ['ts9', 'screamer', 'sd-1', 'bd-2', 'klon', 'tumnus', 'overdrive'],
+        [
+          'ts9',
+          'screamer',
+          'sd-1',
+          'bd-2',
+          'ocd',
+          'klon',
+          'tumnus',
+          'soul food',
+          'bluesbreaker',
+          'morning glory',
+          'overdrive',
+        ],
       );
       if (od != null) selected.add(od);
     }
 
-    // Modulation (Chorus / Phaser)
-    final mod = findByKeywords(['chorus', 'ce-2', 'phase']);
+    // Modulation (Chorus / Phaser / Tremolo / Uni-Vibe / Flanger)
+    final mod = findByKeywords(
+      ['chorus', 'ce-2', 'small clone', 'phase', 'uni-vibe', 'vibe', 'flanger', 'tremolo'],
+    );
     if (mod != null &&
         (profile.style == _ToneStyle.grungeAlt ||
             profile.style == _ToneStyle.cleanSparkle ||
@@ -644,10 +700,14 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
     }
 
     // Delay / Reverb
-    final delay = findByKeywords(['delay', 'dd-', 'carbon']);
+    final delay = findByKeywords(
+      ['delay', 'dd-', 'carbon copy', 'memory man', 'flashback', 'dl4'],
+    );
     if (delay != null) selected.add(delay);
 
-    final reverb = findByKeywords(['reverb', 'rv-', 'hall']);
+    final reverb = findByKeywords(
+      ['reverb', 'rv-', 'bluesky', 'hall of fame', 'hall'],
+    );
     if (reverb != null && !selected.contains(reverb)) selected.add(reverb);
 
     return selected;
@@ -664,6 +724,12 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
         pText.contains('rat') ||
         pText.contains('muff') ||
         pText.contains('klon') ||
+        pText.contains('ocd') ||
+        pText.contains('metal zone') ||
+        pText.contains('hm-2') ||
+        pText.contains('soul food') ||
+        pText.contains('morning glory') ||
+        pText.contains('bluesbreaker') ||
         pText.contains('tumnus');
   }
 

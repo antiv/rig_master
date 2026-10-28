@@ -103,5 +103,35 @@ void main() {
       expect(driveKnob.numericValue, lessThanOrEqualTo(3.0));
       expect(levelKnob.numericValue, greaterThanOrEqualTo(8.0));
     });
+
+    test('kBuiltInGearCatalog ima preko 70 modela sa validnim kontrolama i jedinstvenim ID-evima', () {
+      final catalog = kBuiltInGearCatalog;
+      expect(catalog.length, greaterThanOrEqualTo(70));
+
+      final ids = <String>{};
+      for (final item in catalog) {
+        expect(ids.contains(item.id), isFalse, reason: 'Dupliran ID: ${item.id}');
+        ids.add(item.id);
+
+        expect(item.name, isNotEmpty);
+        expect(item.brand, isNotEmpty);
+        expect(item.controls, isNotEmpty, reason: 'Oprema ${item.name} nema definisane kontrole');
+
+        final ctrlIds = <String>{};
+        for (final ctrl in item.controls) {
+          expect(ctrlIds.contains(ctrl.id), isFalse,
+              reason: 'Duplirana kontrola ${ctrl.id} na ${item.name}');
+          ctrlIds.add(ctrl.id);
+        }
+      }
+
+      final guitarsCount = catalog.where((g) => g.category == GearCategory.guitar).length;
+      final ampsCount = catalog.where((g) => g.category == GearCategory.amp).length;
+      final pedalsCount = catalog.where((g) => g.category == GearCategory.pedal).length;
+
+      expect(guitarsCount, greaterThanOrEqualTo(15));
+      expect(ampsCount, greaterThanOrEqualTo(15));
+      expect(pedalsCount, greaterThanOrEqualTo(30));
+    });
   });
 }
