@@ -1,0 +1,134 @@
+enum GearCategory {
+  guitar,
+  amp,
+  pedal;
+
+  String get labelSr {
+    switch (this) {
+      case GearCategory.guitar:
+        return 'Gitara';
+      case GearCategory.amp:
+        return 'Pojačalo';
+      case GearCategory.pedal:
+        return 'Pedala';
+    }
+  }
+
+  String get pluralSr {
+    switch (this) {
+      case GearCategory.guitar:
+        return 'Gitare';
+      case GearCategory.amp:
+        return 'Pojačala';
+      case GearCategory.pedal:
+        return 'Pedale';
+    }
+  }
+}
+
+enum ControlType {
+  knob,
+  selector,
+  switchToggle,
+}
+
+/// Specifikacija jedne kontrole na uređaju (npr. "Gain" potenciometar 0–10 ili "Pickup" 5-polni prekidač).
+class GearControlSpec {
+  const GearControlSpec({
+    required this.id,
+    required this.label,
+    this.type = ControlType.knob,
+    this.min = 0,
+    this.max = 10,
+    this.options = const [],
+  });
+
+  final String id;
+  final String label;
+  final ControlType type;
+  final double min;
+  final double max;
+  final List<String> options;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'label': label,
+        'type': type.name,
+        'min': min,
+        'max': max,
+        'options': options,
+      };
+
+  factory GearControlSpec.fromJson(Map<String, dynamic> json) {
+    return GearControlSpec(
+      id: json['id'] as String? ?? '',
+      label: json['label'] as String? ?? '',
+      type: ControlType.values.firstWhere(
+        (e) => e.name == json['type'],
+        orElse: () => ControlType.knob,
+      ),
+      min: (json['min'] as num?)?.toDouble() ?? 0,
+      max: (json['max'] as num?)?.toDouble() ?? 10,
+      options: (json['options'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+    );
+  }
+}
+
+/// Komad opreme u kolekciji korisnika ili katalogu.
+class GearItem {
+  const GearItem({
+    required this.id,
+    required this.name,
+    required this.brand,
+    required this.category,
+    required this.subType,
+    required this.controls,
+    this.description = '',
+    this.isCustom = false,
+  });
+
+  final String id;
+  final String name;
+  final String brand;
+  final GearCategory category;
+  /// Podtip: npr. "SSS Strat", "HH Humbucker", "Tube Combo", "Overdrive", "Delay"...
+  final String subType;
+  final List<GearControlSpec> controls;
+  final String description;
+  final bool isCustom;
+
+  String get fullName => brand.isEmpty ? name : '$brand $name';
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'brand': brand,
+        'category': category.name,
+        'subType': subType,
+        'controls': controls.map((c) => c.toJson()).toList(),
+        'description': description,
+        'isCustom': isCustom,
+      };
+
+  factory GearItem.fromJson(Map<String, dynamic> json) {
+    return GearItem(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      brand: json['brand'] as String? ?? '',
+      category: GearCategory.values.firstWhere(
+        (e) => e.name == json['category'],
+        orElse: () => GearCategory.pedal,
+      ),
+      subType: json['subType'] as String? ?? '',
+      controls: (json['controls'] as List<dynamic>?)
+              ?.map((e) => GearControlSpec.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+      description: json['description'] as String? ?? '',
+      isCustom: json['isCustom'] as bool? ?? false,
+    );
+  }
+}

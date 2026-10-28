@@ -1,0 +1,25 @@
+name: rig_master
+description: "RigMaster — AI & algorithmic guitar, amp, and pedal tone dialer."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.7.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  dio: ^5.9.2
+  shared_preferences: ^2.5.5
+  lucide_icons_flutter: ^3.1.12
+  url_launcher: ^6.3.2
+  package_info_plus: ^9.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
