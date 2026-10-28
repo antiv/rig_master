@@ -289,7 +289,7 @@ const List<GearItem> kBuiltInGearCatalog = [
     category: GearCategory.guitar,
     subType: 'HH + Push/Pull Coil-Split (Floyd Rose)',
     description:
-        'Single-cut mahagoni sa 25.5" skalom, 24 praga, Floyd Rose tremolom i Push-Pull Coil-Split opcijom (Humbucker ili Single-Coil).',
+        'Single-cut mahagoni telo sa 25.5" skalom, 24 praga, Floyd Rose tremolom, Master Volume i Master Tone sa Push/Pull Coil-Split preklopnikom.',
     controls: [
       GearControlSpec(
         id: 'pickup',
@@ -310,8 +310,7 @@ const List<GearItem> kBuiltInGearCatalog = [
           'Single-Coil (Izvučen)',
         ],
       ),
-      GearControlSpec(id: 'bridge_vol', label: 'Bridge Vol'),
-      GearControlSpec(id: 'neck_vol', label: 'Neck Vol'),
+      GearControlSpec(id: 'volume', label: 'Master Volume'),
       GearControlSpec(id: 'tone', label: 'Master Tone'),
     ],
   ),

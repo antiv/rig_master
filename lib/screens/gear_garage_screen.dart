@@ -842,7 +842,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             defaultBrand: 'Custom',
             defaultName: 'HH Superstrat (Coil-Split)',
             subType: 'HH + Push/Pull Coil-Split',
-            knobs: 'Bridge Vol, Neck Vol, Master Tone',
+            knobs: 'Master Volume, Master Tone',
             coilSplit: true,
           ),
           (
