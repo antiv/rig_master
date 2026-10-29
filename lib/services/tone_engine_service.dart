@@ -96,6 +96,41 @@ class ToneEngineService {
     return 'Offline';
   }
 
+  static const GearItem _kUnpluggedAcousticSpaceAmp = GearItem(
+    id: 'amp_unplugged_acoustic_space',
+    brand: 'Unplugged',
+    name: 'Prirodna akustika prostora (Bez pojačala)',
+    category: GearCategory.amp,
+    subType: 'Unplugged / Akustični prostor',
+    description: 'Svirka uživo bez pojačala — fokus na akustiku sobe, projekciju korpusa i dinamiku desne ruke.',
+    controls: [
+      GearControlSpec(
+        id: 'room_placement',
+        label: 'Pozicija u prostoru',
+        type: ControlType.selector,
+        options: [
+          'Sredina sobe (Prirodan balans)',
+          'Blizu zida (Pojačan bas i projekcija)',
+          'Blizu mikrofona (15-20cm ka 12. pragu)',
+        ],
+      ),
+      GearControlSpec(id: 'projection', label: 'Projekcija / Glasnoća (0-10)'),
+      GearControlSpec(id: 'warmth', label: 'Toplina tona (0-10)'),
+      GearControlSpec(id: 'clarity', label: ' Artikulacija / Jasnoća (0-10)'),
+    ],
+  );
+
+  static bool isUnpluggedCapableInstrument(GearItem item) {
+    final text = '${item.id} ${item.name} ${item.subType}'.toLowerCase();
+    return text.contains('akustičn') ||
+        text.contains('acoustic') ||
+        text.contains('klasičn') ||
+        text.contains('classical') ||
+        text.contains('najlon') ||
+        text.contains('ukulele') ||
+        text.contains('ozvučen');
+  }
+
   Future<SongRigPreset> generatePreset({
     required String songQuery,
     required List<GearItem> availableGear,
@@ -104,10 +139,15 @@ class ToneEngineService {
   }) async {
     final guitars =
         availableGear.where((g) => g.category == GearCategory.guitar).toList();
-    final amps =
+    final userAmps =
         availableGear.where((g) => g.category == GearCategory.amp).toList();
     final pedals =
-        availableGear.where((g) => g.category == GearCategory.pedal).toList();
+        availableGear.where((p) => p.category == GearCategory.pedal).toList();
+
+    final hasAcousticInst = guitars.any(isUnpluggedCapableInstrument);
+    final amps = (userAmps.isEmpty && hasAcousticInst)
+        ? <GearItem>[_kUnpluggedAcousticSpaceAmp]
+        : userAmps;
 
     if (guitars.isEmpty || amps.isEmpty) {
       throw Exception(
@@ -395,12 +435,19 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
     PlayingEnvironment environment = PlayingEnvironment.bedroom,
   }) {
     final profile = _analyzeSongProfile(songQuery);
+    final effectiveAmps = amps.isEmpty
+        ? <GearItem>[_kUnpluggedAcousticSpaceAmp]
+        : amps;
 
-    // 1. Izbor gitare: Humbucker za High-Gain/Hard Rock/Metal, Single-Coil za Clean/Funk/Strat Blues
-    final chosenGuitar = _selectBestGuitar(guitars, profile.prefersHumbucker);
+    // 1. Izbor gitare: uzima u obzir da li pesma traži akustičnu/klasičnu/bas/ukulele ili električnu (Humbucker vs Single-Coil)
+    final chosenGuitar = _selectBestGuitar(
+      guitars,
+      profile.prefersHumbucker,
+      songQuery: songQuery,
+    );
 
     // 2. Izbor pojačala i klasifikacija njegove arhitekture
-    final chosenAmp = _selectBestAmp(amps, profile);
+    final chosenAmp = _selectBestAmp(effectiveAmps, profile, chosenGuitar);
     final ampArch = _classifyAmpArchitecture(chosenAmp);
 
     // 3. Izbor pedala iz kolekcije korisnika u skladu sa arhitekturom pojačala
@@ -544,10 +591,57 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
     return '$ampInteraction ${environment.acousticGuideSr}';
   }
 
-  GearItem _selectBestGuitar(List<GearItem> guitars, bool prefersHumbucker) {
+  GearItem _selectBestGuitar(
+    List<GearItem> guitars,
+    bool prefersHumbucker, {
+    String songQuery = '',
+  }) {
+    final q = songQuery.toLowerCase();
+
+    // Provera specifičnih instrumenata u upitu (ukulele, bas, klasična, akustična)
+    if (q.contains('ukulele') || q.contains('uke') || q.contains('riptide')) {
+      for (final g in guitars) {
+        if ('${g.name} ${g.subType}'.toLowerCase().contains('ukulele')) {
+          return g;
+        }
+      }
+    }
+    if (q.contains('bass') || q.contains('bas ') || q.contains('slap')) {
+      for (final g in guitars) {
+        if ('${g.name} ${g.subType}'.toLowerCase().contains('bas')) {
+          return g;
+        }
+      }
+    }
+    if (q.contains('klasičn') ||
+        q.contains('classical') ||
+        q.contains('flamenco') ||
+        q.contains('asturias') ||
+        q.contains('najlon')) {
+      for (final g in guitars) {
+        final st = '${g.name} ${g.subType}'.toLowerCase();
+        if (st.contains('klasičn') || st.contains('classical') || st.contains('najlon')) {
+          return g;
+        }
+      }
+    }
+    if (q.contains('acoustic') ||
+        q.contains('akustičn') ||
+        q.contains('unplugged') ||
+        q.contains('wonderwall') ||
+        q.contains('tears in heaven')) {
+      for (final g in guitars) {
+        final st = '${g.name} ${g.subType}'.toLowerCase();
+        if (st.contains('akustičn') || st.contains('acoustic') || st.contains('ozvučen')) {
+          return g;
+        }
+      }
+    }
+
     if (prefersHumbucker) {
       for (final g in guitars) {
         final st = '${g.brand} ${g.name} ${g.subType}'.toLowerCase();
+        if (st.contains('bas')) continue;
         if (st.contains('hh') ||
             st.contains('humbucker') ||
             st.contains('kramer') ||
@@ -563,6 +657,7 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
       // 1. Prvo potraži čistu Single-Coil gitaru (Strat / Tele)
       for (final g in guitars) {
         final st = '${g.brand} ${g.name} ${g.subType}'.toLowerCase();
+        if (st.contains('bas') || st.contains('ukulele')) continue;
         if (st.contains('sss') ||
             st.contains('strat') ||
             st.contains('tele')) {
@@ -572,6 +667,7 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
       // 2. Ako korisnik nema Strat/Tele, potraži gitaru koja ima Coil-Split (npr. Kramer Assault FR, PRS) ili HSS/HSH
       for (final g in guitars) {
         final st = '${g.brand} ${g.name} ${g.subType}'.toLowerCase();
+        if (st.contains('bas') || st.contains('ukulele')) continue;
         final hasCoilSplitCtrl = g.controls.any(
           (c) =>
               c.id.toLowerCase().contains('coil') ||
@@ -589,7 +685,49 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
     return guitars.first;
   }
 
-  GearItem _selectBestAmp(List<GearItem> amps, _SongProfile profile) {
+  GearItem _selectBestAmp(
+    List<GearItem> amps,
+    _SongProfile profile, [
+    GearItem? chosenGuitar,
+  ]) {
+    final gText = chosenGuitar == null
+        ? ''
+        : '${chosenGuitar.name} ${chosenGuitar.subType}'.toLowerCase();
+
+    // Ako je izabrana bas gitara, traži bas pojačalo prvo
+    if (gText.contains('bas')) {
+      for (final a in amps) {
+        final name = '${a.brand} ${a.name} ${a.subType}'.toLowerCase();
+        if (name.contains('bas') ||
+            name.contains('ampeg') ||
+            name.contains('rumble') ||
+            name.contains('markbass') ||
+            name.contains('aguilar')) {
+          return a;
+        }
+      }
+    }
+
+    // Ako je izabrana akustična, klasična ili ukulele, traži akustično ili modeling pojačalo
+    if (gText.contains('akustičn') ||
+        gText.contains('klasičn') ||
+        gText.contains('ukulele') ||
+        gText.contains('ozvučen')) {
+      for (final a in amps) {
+        final name = '${a.brand} ${a.name} ${a.subType}'.toLowerCase();
+        if (name.contains('akustičn') ||
+            name.contains('acoustic') ||
+            name.contains('loudbox') ||
+            name.contains('as50d') ||
+            name.contains('unplugged') ||
+            name.contains('katana') ||
+            name.contains('thr') ||
+            name.contains('spark')) {
+          return a;
+        }
+      }
+    }
+
     for (final a in amps) {
       final name = '${a.brand} ${a.name} ${a.subType}'.toLowerCase();
       if (profile.style == _ToneStyle.highGainMetal &&

@@ -229,5 +229,80 @@ void main() {
       final gear = await storage.loadUserGear();
       expect(gear, isEmpty);
     });
+
+    test('Wizard struktura sadrži sve vrste instrumenata (el, akustična, ozvučena, klasična, bas, ukulele) i pojačala sa validnim modelima', () {
+      final catalogIds = kBuiltInGearCatalog.map((e) => e.id).toSet();
+
+      final guitarWizard = wizardStepsForCategory(GearCategory.guitar);
+      expect(guitarWizard.map((w) => w.id), containsAll([
+        'el_guitar',
+        'acoustic_unplugged',
+        'acoustic_electro',
+        'classical_guitar',
+        'bass_guitar',
+        'ukulele_inst',
+      ]));
+
+      final ampWizard = wizardStepsForCategory(GearCategory.amp);
+      expect(ampWizard.map((w) => w.id), containsAll([
+        'amp_practice_modeling',
+        'amp_combo_stage',
+        'amp_head_cabinet',
+        'amp_acoustic_cat',
+        'amp_bass_cat',
+      ]));
+
+      final pedalWizard = wizardStepsForCategory(GearCategory.pedal);
+      expect(pedalWizard, isNotEmpty);
+
+      for (final cat in GearCategory.values) {
+        for (final step1 in wizardStepsForCategory(cat)) {
+          expect(step1.subtypes, isNotEmpty);
+          for (final sub in step1.subtypes) {
+            expect(sub.itemIds, isNotEmpty);
+            for (final id in sub.itemIds) {
+              expect(
+                catalogIds.contains(id),
+                isTrue,
+                reason: 'Wizard podtip ${sub.id} referencira nepostojeći ID: $id',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('ToneEngine podržava akustične/klasične/ukulele instrumente bez pojačala i bira bas pojačalo za bas gitaru', () {
+      final classical = kBuiltInGearCatalog.firstWhere(
+        (g) => g.id == 'gtr_yamaha_c40_classical',
+      );
+      final unpluggedPreset = engine.buildAlgorithmicPreset(
+        songQuery: 'Romance Anonimo - Classical Guitar',
+        guitars: [classical],
+        amps: const [],
+        pedals: const [],
+      );
+      expect(unpluggedPreset.sections.length, 3);
+      expect(unpluggedPreset.sections.first.guitarSetup.gearName, contains('C40'));
+      expect(unpluggedPreset.sections.first.ampSetup.gearName, contains('Unplugged'));
+
+      final bass = kBuiltInGearCatalog.firstWhere(
+        (g) => g.id == 'gtr_fender_precision_bass',
+      );
+      final bassAmp = kBuiltInGearCatalog.firstWhere(
+        (g) => g.id == 'amp_ampeg_svt_rb',
+      );
+      final guitarAmp = kBuiltInGearCatalog.firstWhere(
+        (g) => g.id == 'amp_marshall_jcm800',
+      );
+      final bassPreset = engine.buildAlgorithmicPreset(
+        songQuery: 'Red Hot Chili Peppers - Bass Groove',
+        guitars: [bass],
+        amps: [guitarAmp, bassAmp],
+        pedals: const [],
+      );
+      expect(bassPreset.sections.first.guitarSetup.gearName, contains('Precision Bass'));
+      expect(bassPreset.sections.first.ampSetup.gearName, contains('Ampeg'));
+    });
   });
 }

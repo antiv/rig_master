@@ -118,7 +118,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final guitars = _userGear.where((g) => g.category == GearCategory.guitar).toList();
     final amps = _userGear.where((g) => g.category == GearCategory.amp).toList();
-    if (guitars.isEmpty || amps.isEmpty) {
+    final hasUnpluggedInst = guitars.any(ToneEngineService.isUnpluggedCapableInstrument);
+    if (guitars.isEmpty || (amps.isEmpty && !hasUnpluggedInst)) {
       setState(() => _errorText = i18n.addGuitarAndAmpFirst);
       return;
     }

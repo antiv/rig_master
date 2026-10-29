@@ -778,6 +778,10 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
   String _customDescription = 'Ručno dodata oprema';
   List<GearControlSpec>? _aiDetectedControls;
 
+  // Stanje Čarobnjaka (Wizard Korak 1 -> Korak 2 -> Korak 3)
+  GearWizardType? _selectedType;
+  GearWizardSubtype? _selectedSubtype;
+
   // Polja za Custom unos
   final _brandCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
@@ -817,6 +821,30 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
     }
   }
 
+  void _applySubtypeToCustomForm(GearWizardSubtype subtype) {
+    setState(() {
+      _aiDetectedControls = null;
+      _brandCtrl.text = subtype.defaultBrand;
+      _nameCtrl.text = subtype.defaultCustomName;
+      _subTypeCtrl.text = subtype.defaultSubType;
+      _customKnobsCtrl.text = subtype.defaultKnobsCsv;
+      _hasCoilSplit = subtype.defaultHasCoilSplit;
+      _customDescription = 'No-Name / Custom (${subtype.title})';
+      _customMode = true;
+    });
+  }
+
+  void _quickAddNoNameFromSubtype(GearWizardSubtype subtype) {
+    _brandCtrl.text = subtype.defaultBrand;
+    _nameCtrl.text = subtype.defaultCustomName;
+    _subTypeCtrl.text = subtype.defaultSubType;
+    _customKnobsCtrl.text = subtype.defaultKnobsCsv;
+    _hasCoilSplit = subtype.defaultHasCoilSplit;
+    _customDescription = 'Generički / No-Name uređaj (${subtype.title})';
+    _aiDetectedControls = null;
+    _saveCustomGear(closeSheet: false);
+  }
+
   List<
       ({
         String label,
@@ -830,11 +858,19 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
       case GearCategory.guitar:
         return const [
           (
-            label: 'Strat kopija (SSS - 3 singla)',
-            defaultBrand: 'Kopija / Custom',
+            label: 'Strat kopija (SSS)',
+            defaultBrand: 'No-Name / Custom',
             defaultName: 'Stratocaster Copy',
             subType: 'Single-Coil (SSS)',
             knobs: 'Volume, Tone (Neck), Tone (Middle)',
+            coilSplit: false,
+          ),
+          (
+            label: 'Les Paul / SG kopija (HH)',
+            defaultBrand: 'No-Name / Custom',
+            defaultName: 'Les Paul Copy',
+            subType: 'Dual Humbucker (HH)',
+            knobs: 'Neck Vol, Neck Tone, Bridge Vol, Bridge Tone',
             coilSplit: false,
           ),
           (
@@ -846,27 +882,51 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: true,
           ),
           (
-            label: 'Superstrat (HSS)',
-            defaultBrand: 'Custom',
-            defaultName: 'HSS Superstrat',
-            subType: 'HSS Superstrat',
-            knobs: 'Volume, Tone',
-            coilSplit: false,
-          ),
-          (
-            label: 'Les Paul / SG kopija (HH)',
-            defaultBrand: 'Kopija / Custom',
-            defaultName: 'Les Paul Copy',
-            subType: 'Dual Humbucker (HH)',
-            knobs: 'Neck Vol, Neck Tone, Bridge Vol, Bridge Tone',
-            coilSplit: false,
-          ),
-          (
             label: 'Tele kopija (SS)',
-            defaultBrand: 'Kopija / Custom',
+            defaultBrand: 'No-Name / Custom',
             defaultName: 'Telecaster Copy',
             subType: 'Single-Coil (SS) Tele',
             knobs: 'Volume, Tone',
+            coilSplit: false,
+          ),
+          (
+            label: 'Akustična (Obična)',
+            defaultBrand: 'No-Name / Custom',
+            defaultName: 'Akustična Dreadnought',
+            subType: 'Akustična gitara (Dreadnought)',
+            knobs: 'Dinamika / Attack (0-10)',
+            coilSplit: false,
+          ),
+          (
+            label: 'Akustična (Ozvučena EQ)',
+            defaultBrand: 'No-Name / Custom',
+            defaultName: 'Ozvučena Akustična',
+            subType: 'Ozvučena akustična (Cutaway EQ)',
+            knobs: 'Preamp Volume, Bass, Middle, Treble',
+            coilSplit: false,
+          ),
+          (
+            label: 'Klasična (Najlon)',
+            defaultBrand: 'No-Name / Custom',
+            defaultName: 'Klasična gitara 4/4',
+            subType: 'Klasična gitara (Najlonske žice)',
+            knobs: 'Dinamika / Projekcija (0-10)',
+            coilSplit: false,
+          ),
+          (
+            label: 'Bas gitara (P-Bass / J-Bass)',
+            defaultBrand: 'No-Name / Custom',
+            defaultName: 'Electric Bass Guitar',
+            subType: 'Bas gitara (Jazz / Precision)',
+            knobs: 'Neck Vol, Bridge Vol, Master Tone',
+            coilSplit: false,
+          ),
+          (
+            label: 'Ukulele',
+            defaultBrand: 'No-Name / Custom',
+            defaultName: 'Ukulele (Soprano / Concert)',
+            subType: 'Ukulele (Akustični Soprano/Concert)',
+            knobs: 'Dinamika / Jačina (0-10)',
             coilSplit: false,
           ),
         ];
@@ -874,7 +934,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
         return const [
           (
             label: 'Sobno pojačalo (Clean/Drive)',
-            defaultBrand: 'Generic',
+            defaultBrand: 'No-Name',
             defaultName: 'Practice Combo Amp',
             subType: 'Solid-State Practice Combo',
             knobs: 'Gain, Bass, Middle, Treble, Volume',
@@ -889,11 +949,27 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: false,
           ),
           (
-            label: 'High-Gain / Višekanalno',
+            label: 'Glava + Kabinet (High-Gain)',
             defaultBrand: 'Custom',
-            defaultName: 'High-Gain Head',
+            defaultName: 'High-Gain Head + Cab',
             subType: 'High-Gain Multi-Channel',
             knobs: 'Gain, Bass, Middle, Treble, Presence, Master',
+            coilSplit: false,
+          ),
+          (
+            label: 'Akustično pojačalo',
+            defaultBrand: 'No-Name',
+            defaultName: 'Acoustic Combo Amp',
+            subType: 'Akustično pojačalo (Acoustic Combo)',
+            knobs: 'Volume, Bass, Middle, Treble, Chorus, Reverb',
+            coilSplit: false,
+          ),
+          (
+            label: 'Bas pojačalo',
+            defaultBrand: 'No-Name',
+            defaultName: 'Bass Combo Amp',
+            subType: 'Bas pojačalo (Bass Combo)',
+            knobs: 'Gain, Drive, Bass, Low-Mid, High-Mid, Treble, Master',
             coilSplit: false,
           ),
         ];
@@ -1098,6 +1174,9 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                         onSelected: (_) {
                           setState(() {
                             _category = cat;
+                            _selectedType = null;
+                            _selectedSubtype = null;
+                            _search = '';
                             _updateDefaultCustomControls(cat);
                           });
                         },
@@ -1125,6 +1204,12 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                   decoration: InputDecoration(
                     hintText: i18n.searchPlaceholder,
                     prefixIcon: const Icon(LucideIcons.search, size: 18),
+                    suffixIcon: _search.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(LucideIcons.x, size: 16),
+                            onPressed: () => setState(() => _search = ''),
+                          )
+                        : null,
                   ),
                 ),
                 if (_search.trim().isNotEmpty) ...[
@@ -1171,69 +1256,23 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                       ),
                     ),
                   ),
-                ],
-                const SizedBox(height: 12),
-                Expanded(
-                  child: ListView.builder(
-                    controller: scrollController,
-                    itemCount: catalogItems.length,
-                    itemBuilder: (context, i) {
-                      final item = catalogItems[i];
-                      final alreadyOwned = _ownedIds.contains(item.id);
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: alreadyOwned
-                                ? RigColors.ledGreen.withValues(alpha: 0.5)
-                                : RigColors.border,
-                          ),
-                        ),
-                        child: Material(
-                          color: RigColors.bgCard,
-                          borderRadius: BorderRadius.circular(14),
-                          clipBehavior: Clip.antiAlias,
-                          child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 6,
-                          ),
-                          title: Text(
-                            item.fullName,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: RigColors.textPrimary,
-                            ),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 2),
-                              Text(
-                                '${item.subType} • ${item.description}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: RigColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          trailing: FilledButton.tonal(
-                            onPressed: alreadyOwned
-                                ? null
-                                : () {
-                                    widget.onAdd(item);
-                                    setState(() => _ownedIds.add(item.id));
-                                  },
-                            child: Text(alreadyOwned ? i18n.addedBtn : i18n.addBtn),
-                          ),
-                        ),
-                      ),
-                    );
-                    },
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: ListView.builder(
+                      controller: scrollController,
+                      itemCount: catalogItems.length,
+                      itemBuilder: (context, i) =>
+                          _buildCatalogItemTile(catalogItems[i], i18n),
+                    ),
                   ),
-                ),
+                ] else ...[
+                  const SizedBox(height: 10),
+                  _buildWizardNavigationHeader(),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: _buildWizardContent(scrollController, i18n),
+                  ),
+                ],
               ] else ...[
                 Expanded(
                   child: ListView(
@@ -1429,7 +1468,476 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
     );
   }
 
-  void _saveCustomGear() {
+  Widget _buildWizardNavigationHeader() {
+    final stepNumber = _selectedType == null
+        ? 1
+        : (_selectedSubtype == null ? 2 : 3);
+    final stepTitle = switch (stepNumber) {
+      1 => _category == GearCategory.guitar
+          ? 'KORAK 1/3 • IZABERI VRSTU INSTRUMENTA'
+          : (_category == GearCategory.amp
+              ? 'KORAK 1/3 • IZABERI TIP POJAČALA'
+              : 'KORAK 1/3 • IZABERI VRSTU EFEKTA'),
+      2 => _category == GearCategory.guitar
+          ? 'KORAK 2/3 • IZABERI OBLIK / KONFIGURACIJU'
+          : (_category == GearCategory.amp
+              ? 'KORAK 2/3 • IZABERI MARKU / KARAKTER'
+              : 'KORAK 2/3 • IZABERI PODTIP PEDALE'),
+      _ => 'KORAK 3/3 • IZABERI MODEL ILI NO-NAME',
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: RigColors.bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: RigColors.borderSubtle),
+      ),
+      child: Row(
+        children: [
+          if (stepNumber > 1) ...[
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                setState(() {
+                  if (_selectedSubtype != null) {
+                    _selectedSubtype = null;
+                  } else {
+                    _selectedType = null;
+                  }
+                });
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: RigColors.bgCard,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: RigColors.amber.withValues(alpha: 0.5)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      LucideIcons.arrowLeft,
+                      size: 14,
+                      color: RigColors.amberLight,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'Nazad',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: RigColors.amberLight,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  stepTitle,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: RigColors.amberLight,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                if (_selectedType != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    _selectedSubtype == null
+                        ? '${_selectedType!.emoji} ${_selectedType!.title}'
+                        : '${_selectedType!.emoji} ${_selectedType!.title}  ›  ${_selectedSubtype!.title}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: RigColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          // Tri tačkice progresa
+          Row(
+            children: List.generate(3, (idx) {
+              final active = (idx + 1) <= stepNumber;
+              return Container(
+                width: (idx + 1) == stepNumber ? 16 : 6,
+                height: 6,
+                margin: const EdgeInsets.only(left: 4),
+                decoration: BoxDecoration(
+                  color: active ? RigColors.amber : RigColors.border,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWizardContent(
+    ScrollController scrollController,
+    I18nService i18n,
+  ) {
+    final steps = wizardStepsForCategory(_category);
+
+    // KORAK 1: Izbor glavne vrste uređaja (npr. El. gitara, Akustična obična, Ozvučena, Klasična, Bas, Ukulele)
+    if (_selectedType == null) {
+      return ListView.builder(
+        controller: scrollController,
+        itemCount: steps.length,
+        itemBuilder: (context, index) {
+          final type = steps[index];
+          final totalModels = type.subtypes.fold<int>(
+            0,
+            (sum, s) => sum + s.itemIds.length,
+          );
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: RigColors.bgCard,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: RigColors.border),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => setState(() {
+                  _selectedType = type;
+                  _selectedSubtype = null;
+                }),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: RigColors.bgSurface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: RigColors.borderSubtle),
+                        ),
+                        child: Text(
+                          type.emoji,
+                          style: const TextStyle(fontSize: 22),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              type.title,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: RigColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              type.subtitle,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: RigColors.textSecondary,
+                                height: 1.3,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${type.subtypes.length} podtipa • $totalModels modela + No-Name',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: RigColors.amberLight,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(
+                        LucideIcons.chevronRight,
+                        size: 18,
+                        color: RigColors.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    // KORAK 2: Izbor oblika / podtipa / brenda (npr. Strat, Tele, LP, SG... ili Marshall, Fender, Vox...)
+    if (_selectedSubtype == null) {
+      final subtypes = _selectedType!.subtypes;
+      return ListView.builder(
+        controller: scrollController,
+        itemCount: subtypes.length,
+        itemBuilder: (context, index) {
+          final sub = subtypes[index];
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: RigColors.bgCard,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: RigColors.border),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => setState(() => _selectedSubtype = sub),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              sub.title,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: RigColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              sub.subtitle,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: RigColors.textSecondary,
+                                height: 1.3,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: RigColors.bgSurface,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: RigColors.borderSubtle),
+                              ),
+                              child: Text(
+                                '${sub.itemIds.length} modela u katalogu + No-Name opcija',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: RigColors.amberLight,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(
+                        LucideIcons.chevronRight,
+                        size: 18,
+                        color: RigColors.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    // KORAK 3: Konkretni modeli iz kataloga + No-Name / Custom opcija
+    final sub = _selectedSubtype!;
+    final models = kBuiltInGearCatalog
+        .where((item) => sub.itemIds.contains(item.id))
+        .toList();
+
+    return ListView(
+      controller: scrollController,
+      padding: const EdgeInsets.only(bottom: 20),
+      children: [
+        // NO-NAME / KOPIJA / CUSTOM KARTICA NA VRHU KORAKA 3
+        Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: RigColors.amberGlow,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: RigColors.amber.withValues(alpha: 0.55),
+              width: 1.2,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    LucideIcons.wrench,
+                    size: 17,
+                    color: RigColors.amberLight,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'No-Name / Kopija: ${sub.defaultCustomName}',
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: RigColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              Text(
+                'Nema tvog tačnog modela ispod? Dodaj generički "${sub.defaultCustomName}" sa podešenim kontrolama (${sub.defaultKnobsCsv}) ili upiši sopstveni naziv.',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: RigColors.textSecondary,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => _quickAddNoNameFromSubtype(sub),
+                      icon: const Icon(LucideIcons.plus, size: 15),
+                      label: const Text(
+                        'Dodaj No-Name',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _applySubtypeToCustomForm(sub),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: RigColors.amberLight,
+                        side: BorderSide(
+                          color: RigColors.amber.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      icon: const Icon(LucideIcons.pencil, size: 14),
+                      label: const Text(
+                        'Upiši naziv / AI',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8, left: 2),
+          child: Text(
+            'POZNATI MODELI (${models.length})',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: RigColors.textMuted,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ),
+
+        ...models.map((item) => _buildCatalogItemTile(item, i18n)),
+      ],
+    );
+  }
+
+  Widget _buildCatalogItemTile(GearItem item, I18nService i18n) {
+    final alreadyOwned = _ownedIds.contains(item.id);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: alreadyOwned
+              ? RigColors.ledGreen.withValues(alpha: 0.5)
+              : RigColors.border,
+        ),
+      ),
+      child: Material(
+        color: RigColors.bgCard,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 6,
+          ),
+          title: Text(
+            item.fullName,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: RigColors.textPrimary,
+            ),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 2),
+              Text(
+                '${item.subType} • ${item.description}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: RigColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          trailing: FilledButton.tonal(
+            onPressed: alreadyOwned
+                ? null
+                : () {
+                    widget.onAdd(item);
+                    setState(() => _ownedIds.add(item.id));
+                  },
+            child: Text(alreadyOwned ? i18n.addedBtn : i18n.addBtn),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _saveCustomGear({bool closeSheet = true}) {
     final enteredName = _nameCtrl.text.trim();
     final enteredBrand = _brandCtrl.text.trim();
 
@@ -1461,6 +1969,20 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
         );
       }
     } else {
+      final lowerSub = subType.toLowerCase();
+      final isUnpluggedAcousticOrClassicalOrUke =
+          (lowerSub.contains('akustičn') ||
+              lowerSub.contains('klasičn') ||
+              lowerSub.contains('ukulele')) &&
+          !lowerSub.contains('ozvučen') &&
+          !lowerSub.contains('eq') &&
+          !lowerSub.contains('piezo');
+      final isElectroAcousticOrUke =
+          lowerSub.contains('ozvučen') ||
+          lowerSub.contains('piezo') ||
+          (lowerSub.contains('ukulele') && lowerSub.contains('eq'));
+      final isBassGuitar = lowerSub.contains('bas');
+
       final knobLabels = _customKnobsCtrl.text
           .split(',')
           .map((s) => s.trim())
@@ -1469,58 +1991,107 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
 
       controls = <GearControlSpec>[];
       if (_category == GearCategory.guitar) {
-        final is3Way = subType.toLowerCase().contains('hh') ||
-            subType.toLowerCase().contains('les paul') ||
-            subType.toLowerCase().contains('sg') ||
-            _hasCoilSplit;
-        controls.add(
-          GearControlSpec(
-            id: 'pickup',
-            label: is3Way ? 'Magnet (3-Way)' : 'Magnet (5-Way)',
-            type: ControlType.selector,
-            options: is3Way
-                ? const ['Bridge', 'Bridge + Neck', 'Neck']
-                : const [
-                    'Bridge',
-                    'Bridge + Mid',
-                    'Middle',
-                    'Neck + Mid',
-                    'Neck'
-                  ],
-          ),
-        );
-        if (_hasCoilSplit) {
+        if (isUnpluggedAcousticOrClassicalOrUke) {
+          controls.addAll(defaultControlsForCustom(_category, subType));
+        } else if (isElectroAcousticOrUke || isBassGuitar) {
+          if (knobLabels.isEmpty) {
+            controls.addAll(defaultControlsForCustom(_category, subType));
+          } else {
+            for (final lbl in knobLabels) {
+              controls.add(
+                GearControlSpec(
+                  id: lbl.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_'),
+                  label: lbl,
+                  type: ControlType.knob,
+                ),
+              );
+            }
+          }
+        } else {
+          // Električna gitara
+          final is3Way = lowerSub.contains('hh') ||
+              lowerSub.contains('les paul') ||
+              lowerSub.contains('sg') ||
+              lowerSub.contains('tele') ||
+              lowerSub.contains('hollow') ||
+              _hasCoilSplit;
+          controls.add(
+            GearControlSpec(
+              id: 'pickup',
+              label: is3Way ? 'Magnet (3-Way)' : 'Magnet (5-Way)',
+              type: ControlType.selector,
+              options: is3Way
+                  ? const ['Bridge', 'Bridge + Neck', 'Neck']
+                  : const [
+                      'Bridge',
+                      'Bridge + Mid',
+                      'Middle',
+                      'Neck + Mid',
+                      'Neck',
+                    ],
+            ),
+          );
+          if (_hasCoilSplit) {
+            controls.add(
+              const GearControlSpec(
+                id: 'coil_split',
+                label: 'Coil-Split (Push/Pull)',
+                type: ControlType.switchToggle,
+                options: ['Humbucker (Uvučen)', 'Single-Coil (Izvučen)'],
+              ),
+            );
+          }
+          for (final lbl in knobLabels) {
+            controls.add(
+              GearControlSpec(
+                id: lbl.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_'),
+                label: lbl,
+                type: ControlType.knob,
+              ),
+            );
+          }
+        }
+      } else if (_category == GearCategory.amp) {
+        final isAcousticOrBassAmp =
+            lowerSub.contains('akustičn') ||
+            lowerSub.contains('acoustic') ||
+            lowerSub.contains('bas');
+        if (!isAcousticOrBassAmp) {
           controls.add(
             const GearControlSpec(
-              id: 'coil_split',
-              label: 'Coil-Split (Push/Pull)',
-              type: ControlType.switchToggle,
-              options: ['Humbucker (Uvučen)', 'Single-Coil (Izvučen)'],
+              id: 'channel',
+              label: 'Kanal',
+              type: ControlType.selector,
+              options: ['Clean', 'Crunch', 'Lead'],
             ),
           );
         }
-      } else if (_category == GearCategory.amp) {
-        controls.add(
-          const GearControlSpec(
-            id: 'channel',
-            label: 'Kanal',
-            type: ControlType.selector,
-            options: ['Clean', 'Crunch', 'Lead'],
-          ),
-        );
-      }
-
-      if (knobLabels.isEmpty) {
-        controls.addAll(defaultControlsForCustom(_category, subType));
+        if (knobLabels.isEmpty) {
+          controls.addAll(defaultControlsForCustom(_category, subType));
+        } else {
+          for (final lbl in knobLabels) {
+            controls.add(
+              GearControlSpec(
+                id: lbl.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_'),
+                label: lbl,
+                type: ControlType.knob,
+              ),
+            );
+          }
+        }
       } else {
-        for (final lbl in knobLabels) {
-          controls.add(
-            GearControlSpec(
-              id: lbl.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_'),
-              label: lbl,
-              type: ControlType.knob,
-            ),
-          );
+        if (knobLabels.isEmpty) {
+          controls.addAll(defaultControlsForCustom(_category, subType));
+        } else {
+          for (final lbl in knobLabels) {
+            controls.add(
+              GearControlSpec(
+                id: lbl.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_'),
+                label: lbl,
+                type: ControlType.knob,
+              ),
+            );
+          }
         }
       }
     }
@@ -1537,7 +2108,10 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
     );
 
     widget.onAdd(customItem);
-    Navigator.of(context).pop();
+    setState(() => _ownedIds.add(customItem.id));
+    if (closeSheet) {
+      Navigator.of(context).pop();
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
