@@ -616,6 +616,21 @@ class I18nService {
     }
   }
 
+  String noGearInCategory(String cat) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'No gear added in $cat yet.';
+      case AppLanguage.de:
+        return 'Noch kein Equipment in $cat hinzugefügt.';
+      case AppLanguage.fr:
+        return 'Aucun matériel dans $cat pour le moment.';
+      case AppLanguage.es:
+        return 'No hay equipo en $cat todavía.';
+      case AppLanguage.sr:
+        return 'Nema dodate opreme u kategoriji $cat.';
+    }
+  }
+
   String get searchPlaceholder {
     switch (language) {
       case AppLanguage.en:
@@ -1079,6 +1094,323 @@ class I18nService {
         return 'Seleccionar idioma';
       case AppLanguage.sr:
         return 'Izbor jezika';
+    }
+  }
+
+  // Onboarding & Empty States
+  String get addGuitarAndAmpFirst {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Add at least one guitar and one amplifier in Garage before searching for tones.';
+      case AppLanguage.de:
+        return 'Füge mindestens eine Gitarre und einen Verstärker in der Ausrüstung hinzu.';
+      case AppLanguage.fr:
+        return 'Ajoutez au moins une guitare et un ampli dans votre équipement.';
+      case AppLanguage.es:
+        return 'Añade al menos una guitarra y un amplificador en tu Garaje.';
+      case AppLanguage.sr:
+        return 'Dodaj bar jednu gitaru i jedno pojačalo u Garažu pre pretrage tona.';
+    }
+  }
+
+  String get emptyGarageWelcomeTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Welcome to RigMaster!';
+      case AppLanguage.de:
+        return 'Willkommen bei RigMaster!';
+      case AppLanguage.fr:
+        return 'Bienvenue sur RigMaster !';
+      case AppLanguage.es:
+        return '¡Bienvenido a RigMaster!';
+      case AppLanguage.sr:
+        return 'Dobrodošao u RigMaster!';
+    }
+  }
+
+  String get emptyGarageWelcomeSubtitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Your garage is currently empty. Add your instruments, amps, and pedals so RigMaster can dial tones specifically for your setup.';
+      case AppLanguage.de:
+        return 'Deine Ausrüstung ist noch leer. Füge deine Hardware hinzu, damit RigMaster Töne exakt für dein Setup berechnen kann.';
+      case AppLanguage.fr:
+        return 'Votre équipement est vide. Ajoutez vos instruments, amplis et pédales pour adapter les réglages à votre matériel.';
+      case AppLanguage.es:
+        return 'Tu garaje está vacío. Añade tus guitarras, amplis y pedales para que RigMaster adapte los tonos a tu equipo.';
+      case AppLanguage.sr:
+        return 'Tvoja garaža je trenutno prazna. Dodaj instrumente, pojačalo i pedale kako bi RigMaster prilagodio tonove tvojoj opremi.';
+    }
+  }
+
+  String get openGarageBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Open Garage';
+      case AppLanguage.de:
+        return 'Ausrüstung öffnen';
+      case AppLanguage.fr:
+        return 'Ouvrir l\'équipement';
+      case AppLanguage.es:
+        return 'Abrir Garaje';
+      case AppLanguage.sr:
+        return 'Otvori Garažu';
+    }
+  }
+
+  // About & Help
+  String get aboutApp {
+    switch (language) {
+      case AppLanguage.en:
+        return 'About RigMaster';
+      case AppLanguage.de:
+        return 'Über RigMaster';
+      case AppLanguage.fr:
+        return 'À propos de RigMaster';
+      case AppLanguage.es:
+        return 'Acerca de RigMaster';
+      case AppLanguage.sr:
+        return 'O aplikaciji';
+    }
+  }
+
+  String get helpGuide {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Help & Guide';
+      case AppLanguage.de:
+        return 'Hilfe & Anleitung';
+      case AppLanguage.fr:
+        return 'Aide & Guide';
+      case AppLanguage.es:
+        return 'Ayuda y guía';
+      case AppLanguage.sr:
+        return 'Pomoć i uputstvo';
+    }
+  }
+
+  String get poweredBy {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Powered by';
+      case AppLanguage.de:
+        return 'Unterstützt durch';
+      case AppLanguage.fr:
+        return 'Propulsé par';
+      case AppLanguage.es:
+        return 'Desarrollado con';
+      case AppLanguage.sr:
+        return 'Pokreće';
+    }
+  }
+
+  String get website {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Website';
+      case AppLanguage.de:
+        return 'Webseite';
+      case AppLanguage.fr:
+        return 'Site web';
+      case AppLanguage.es:
+        return 'Sitio web';
+      case AppLanguage.sr:
+        return 'Veb sajt';
+    }
+  }
+
+  String get versionLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Version';
+      case AppLanguage.de:
+        return 'Version';
+      case AppLanguage.fr:
+        return 'Version';
+      case AppLanguage.es:
+        return 'Versión';
+      case AppLanguage.sr:
+        return 'Verzija';
+    }
+  }
+
+  String get close {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Close';
+      case AppLanguage.de:
+        return 'Schließen';
+      case AppLanguage.fr:
+        return 'Fermer';
+      case AppLanguage.es:
+        return 'Cerrar';
+      case AppLanguage.sr:
+        return 'Zatvori';
+    }
+  }
+
+  String get helpStep1Title {
+    switch (language) {
+      case AppLanguage.en:
+        return '1. Add Your Gear in Garage';
+      case AppLanguage.de:
+        return '1. Equipment in Ausrüstung anlegen';
+      case AppLanguage.fr:
+        return '1. Ajoutez votre matériel';
+      case AppLanguage.es:
+        return '1. Añade tu equipo en el Garaje';
+      case AppLanguage.sr:
+        return '1. Unesi opremu u Garažu';
+    }
+  }
+
+  String get helpStep1Body {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Select your guitars (pickup types), amplifiers, and effects pedals. RigMaster calculates settings specifically for your actual gear.';
+      case AppLanguage.de:
+        return 'Wähle deine Gitarren (Tonabnehmer), Verstärker und Pedale. RigMaster berechnet Einstellungen gezielt für deine Hardware.';
+      case AppLanguage.fr:
+        return 'Sélectionnez vos guitares (micros), amplis et pédales. RigMaster calcule les réglages pour votre matériel réel.';
+      case AppLanguage.es:
+        return 'Elige tus guitarras (pastillas), amplis y pedales. RigMaster calcula ajustes adaptados a tu equipo real.';
+      case AppLanguage.sr:
+        return 'Izaberi gitare (vrste magneta), pojačala i pedale koje poseduješ. RigMaster proračunava podešavanja direktno za tvoju opremu.';
+    }
+  }
+
+  String get helpStep2Title {
+    switch (language) {
+      case AppLanguage.en:
+        return '2. Dial Any Song or Tone';
+      case AppLanguage.de:
+        return '2. Wähle Song oder Klangfarbe';
+      case AppLanguage.fr:
+        return '2. Choisissez un morceau ou un son';
+      case AppLanguage.es:
+        return '2. Elige una canción o estilo';
+      case AppLanguage.sr:
+        return '2. Izaberi pesmu ili zvuk';
+    }
+  }
+
+  String get helpStep2Body {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Type any song, band, or genre (e.g. Comfortably Numb, Enter Sandman, Blues Crunch). Quick presets are also available on the home screen.';
+      case AppLanguage.de:
+        return 'Gib Song, Band oder Stil ein (z. B. Comfortably Numb, Enter Sandman, Blues Crunch). Beliebte Presets stehen direkt bereit.';
+      case AppLanguage.fr:
+        return 'Tapez une chanson, un groupe ou un style. Des préréglages recommandés sont également proposés directement.';
+      case AppLanguage.es:
+        return 'Escribe una canción, banda o estilo. También tienes presets listos para usar en la pantalla de inicio.';
+      case AppLanguage.sr:
+        return 'Upiši pesmu, izvođača ili stil (npr. Comfortably Numb, Enter Sandman, Blues Crunch). Možeš izabrati i gotove preporučene tonove.';
+    }
+  }
+
+  String get helpStep3Title {
+    switch (language) {
+      case AppLanguage.en:
+        return '3. Choose Your Environment';
+      case AppLanguage.de:
+        return '3. Umgebung auswählen';
+      case AppLanguage.fr:
+        return '3. Adaptez à votre environnement';
+      case AppLanguage.es:
+        return '3. Ajusta a tu entorno';
+      case AppLanguage.sr:
+        return '3. Prilagodi ambijentu svirke';
+    }
+  }
+
+  String get helpStep3Body {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Select where you play: Bedroom (quiet master, tight presence), Rehearsal (with drums), Live Gig (stage volume), or Studio. RigMaster auto-compensates.';
+      case AppLanguage.de:
+        return 'Wähle Schlafzimmer (leise), Probe (mit Schlagzeug), Live oder Studio. RigMaster passt Lautstärke und Akustik automatisch an.';
+      case AppLanguage.fr:
+        return 'Choisissez : Chambre (silencieux), Répétition, Scène ou Studio. RigMaster compense le volume et l\'acoustique.';
+      case AppLanguage.es:
+        return 'Elige: Habitación, Ensayo (con batería), Concierto en vivo o Estudio. RigMaster ajusta volumen y presencia automáticamente.';
+      case AppLanguage.sr:
+        return 'Izaberi da li sviraš u Sobi (tiho vežbanje), na Probi (sa bubnjevima), Uživo (na bini) ili u Studiju. Algoritam kompenzuje glasnoću i akustiku.';
+    }
+  }
+
+  String get helpStep4Title {
+    switch (language) {
+      case AppLanguage.en:
+        return '4. Match the Physical Knobs';
+      case AppLanguage.de:
+        return '4. Regler physisch einstellen';
+      case AppLanguage.fr:
+        return '4. Positionnez vos potentiomètres';
+      case AppLanguage.es:
+        return '4. Ajusta los potenciómetros';
+      case AppLanguage.sr:
+        return '4. Namesti potenciometre';
+    }
+  }
+
+  String get helpStep4Body {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Each song section (intro, verse, solo) shows exact rotary knob positions for your amp and pedals, plus the optimal signal chain order.';
+      case AppLanguage.de:
+        return 'Jeder Songteil (Intro, Rhythmus, Solo) zeigt die exakten Regler für Verstärker und Pedale sowie die optimale Signalkette.';
+      case AppLanguage.fr:
+        return 'Chaque section montre les réglages exacts de vos potentiomètres et l\'ordre optimal de la chaîne d\'effets.';
+      case AppLanguage.es:
+        return 'Cada sección de la canción muestra los ajustes exactos de los potenciómetros y el orden óptimo de pedales.';
+      case AppLanguage.sr:
+        return 'Svaka sekcija (uvod, ritam, solo) prikazuje tačan položaj potenciometara na tvom pojačalu i pedalama, kao i pravilan redosled u signalnom lancu.';
+    }
+  }
+
+  String get helpStep5Title {
+    switch (language) {
+      case AppLanguage.en:
+        return '5. Dual Engine: MATE AI & Offline';
+      case AppLanguage.de:
+        return '5. MATE KI & Offline-Modell';
+      case AppLanguage.fr:
+        return '5. IA MATE et Mode Hors-ligne';
+      case AppLanguage.es:
+        return '5. IA MATE y Modo Desconectado';
+      case AppLanguage.sr:
+        return '5. MATE AI i Offline model';
+    }
+  }
+
+  String get helpStep5Body {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Works 100% offline via algorithmic tone modeling. When connected, the MATE AI agent enhances nuances and artist-specific gear staging.';
+      case AppLanguage.de:
+        return 'Funktioniert 100% offline mit algorithmischer Klangberechnung. Bei Internetverbindung optimiert der MATE KI-Agent Feinheiten.';
+      case AppLanguage.fr:
+        return 'Fonctionne hors ligne grâce à la modélisation sonore. En ligne, l\'IA MATE peaufine les nuances spécifiques des artistes.';
+      case AppLanguage.es:
+        return 'Funciona 100% desconectado con modelado tonal. Con conexión, el agente IA MATE perfecciona los matices del artista.';
+      case AppLanguage.sr:
+        return 'Radi potpuno offline uz ugrađeni fizički model zvuka. Kada je internet dostupan, MATE AI asistent unosi autentične detalje izvođača.';
+    }
+  }
+
+  String get privacyGuarantee {
+    switch (language) {
+      case AppLanguage.en:
+        return '100% Private: All your gear and saved presets remain saved locally on your device. No registration or personal data tracking.';
+      case AppLanguage.de:
+        return '100% privat: Dein Equipment und deine Presets bleiben sicher auf deinem Gerät. Keine Registrierung oder Datenverfolgung.';
+      case AppLanguage.fr:
+        return '100% Privé : Votre matériel et vos préréglages sont conservés sur votre appareil. Aucune inscription requise.';
+      case AppLanguage.es:
+        return '100% Privado: Tu equipo y ajustes quedan guardados únicamente en tu dispositivo. Sin registro ni recolección de datos.';
+      case AppLanguage.sr:
+        return '100% privatno: Sva oprema i sačuvani tonovi ostaju isključivo na tvom uređaju. Nema registracije niti prikupljanja podataka.';
     }
   }
 }

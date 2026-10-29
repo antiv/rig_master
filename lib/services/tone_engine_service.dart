@@ -243,11 +243,11 @@ ${jsonEncode(schema)}
     final headers = <String, String>{};
     if (!kIsWeb) {
       if (Platform.isIOS) {
-        headers['X-Ios-Bundle-Identifier'] = 'rs.antonijevic.invoice2ips';
+        headers['X-Ios-Bundle-Identifier'] = 'rs.antonijevic.rigMaster';
       } else if (Platform.isAndroid) {
-        headers['X-Android-Package'] = 'rs.antonijevic.invoice2ips';
+        headers['X-Android-Package'] = 'rs.antonijevic.rig_master';
         headers['X-Android-Cert'] =
-            '86262C6ACC0D30A1B6B45375D520F8CA5E409794';
+            'EA4E906D3819914DCA27D3C57DF3C9D29190081D';
       }
     }
 

@@ -7,6 +7,7 @@ import '../services/i18n_service.dart';
 import '../services/storage_service.dart';
 import '../services/tone_engine_service.dart';
 import '../theme.dart';
+import '../widgets/about_help_sheet.dart';
 import 'gear_garage_screen.dart';
 import 'preset_detail_screen.dart';
 
@@ -105,6 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _generateForSong([String? overrideQuery]) async {
+    final i18n = I18nService.instance;
     final query = (overrideQuery ?? _songController.text).trim();
     if (query.isEmpty) {
       setState(() => _errorText = 'Unesi naziv pesme, izvođača ili željeni stil zvuka.');
@@ -112,6 +114,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (overrideQuery != null) {
       _songController.text = overrideQuery;
+    }
+
+    final guitars = _userGear.where((g) => g.category == GearCategory.guitar).toList();
+    final amps = _userGear.where((g) => g.category == GearCategory.amp).toList();
+    if (guitars.isEmpty || amps.isEmpty) {
+      setState(() => _errorText = i18n.addGuitarAndAmpFirst);
+      return;
     }
 
     FocusScope.of(context).unfocus();
@@ -191,15 +200,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? RigColors.amber.withValues(alpha: 0.16)
-                        : RigColors.bgSurface,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: isSelected ? RigColors.amber : RigColors.border,
                     ),
                   ),
-                  child: ListTile(
+                  child: Material(
+                    color: isSelected
+                        ? RigColors.amber.withValues(alpha: 0.16)
+                        : RigColors.bgSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
                     leading: Text(lang.flag, style: const TextStyle(fontSize: 22)),
                     title: Text(
                       lang.name,
@@ -217,7 +229,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       await i18n.setLanguage(lang);
                     },
                   ),
-                );
+                ),
+              );
               }),
             ],
           ),
@@ -304,36 +317,49 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.only(right: 6),
             child: Tooltip(
               message: ToneEngineService.activeConfiguredProviderLabel,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: RigColors.bgSurface,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: RigColors.border),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      LucideIcons.cpu,
-                      size: 11,
-                      color: RigColors.amberLight,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      ToneEngineService.compactProviderLabel,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: RigColors.textSecondary,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => showAboutHelpSheet(context, initialTab: 1),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: RigColors.bgSurface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: RigColors.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        LucideIcons.cpu,
+                        size: 11,
+                        color: RigColors.amberLight,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Text(
+                        ToneEngineService.compactProviderLabel,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: RigColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              icon: const Icon(LucideIcons.circleHelp, size: 20),
+              tooltip: i18n.helpGuide,
+              color: RigColors.textSecondary,
+              onPressed: () => showAboutHelpSheet(context, initialTab: 0),
             ),
           ),
         ],
@@ -437,13 +463,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        _userGear.map((g) => g.name).take(4).join(', ') +
-                            (_userGear.length > 4 ? '...' : ''),
-                        maxLines: 1,
+                        _userGear.isEmpty
+                            ? i18n.noGearWarning
+                            : _userGear.map((g) => g.name).take(4).join(', ') +
+                                (_userGear.length > 4 ? '...' : ''),
+                        maxLines: _userGear.isEmpty ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: RigColors.textMuted,
+                          color: _userGear.isEmpty ? RigColors.amber : RigColors.textMuted,
                         ),
                       ),
                     ],
@@ -480,6 +508,83 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+        if (_userGear.isEmpty) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: RigColors.bgCard,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: RigColors.amber.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: RigColors.amber.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        LucideIcons.guitar,
+                        color: RigColors.amber,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        i18n.emptyGarageWelcomeTitle,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: RigColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  i18n.emptyGarageWelcomeSubtitle,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: RigColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: RigColors.amber,
+                      foregroundColor: const Color(0xFF111318),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () => setState(() => _tabIndex = 1),
+                    icon: const Icon(LucideIcons.plus, size: 16),
+                    label: Text(
+                      i18n.openGarageBtn,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
 
         // 2. Glavna kartica za pretragu pesme / tona
@@ -754,11 +859,14 @@ class _HomeScreenState extends State<HomeScreen> {
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            color: RigColors.bgCard,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: RigColors.border),
           ),
-          child: ListTile(
+          child: Material(
+            color: RigColors.bgCard,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 8,
@@ -807,8 +915,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-        );
-      },
-    );
+        ),
+      );
+    },
+  );
   }
 }

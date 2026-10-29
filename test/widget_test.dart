@@ -1,11 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rig_master/constants/gear_catalog.dart';
 import 'package:rig_master/models/gear_item.dart';
 import 'package:rig_master/models/rig_preset.dart';
 import 'package:rig_master/services/i18n_service.dart';
+import 'package:rig_master/services/storage_service.dart';
 import 'package:rig_master/services/tone_engine_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
   group('RigMaster ToneEngine & Models', () {
     final engine = ToneEngineService();
     final starterGear = defaultStarterGear();
@@ -198,6 +202,32 @@ void main() {
       expect(revived.name, 'Stratocaster Modded Custom');
       expect(revived.controls.length, strat.controls.length + 1);
       expect(revived.controls.last.label, 'Presence / Clarity');
+    });
+
+    test('I18nService obezbeđuje sve About i Help prevode na svih 5 jezika', () {
+      final i18n = I18nService.instance;
+      for (final lang in AppLanguage.values) {
+        i18n.setLanguage(lang);
+        expect(i18n.aboutApp, isNotEmpty);
+        expect(i18n.helpGuide, isNotEmpty);
+        expect(i18n.poweredBy, isNotEmpty);
+        expect(i18n.website, isNotEmpty);
+        expect(i18n.versionLabel, isNotEmpty);
+        expect(i18n.helpStep1Title, isNotEmpty);
+        expect(i18n.helpStep1Body, isNotEmpty);
+        expect(i18n.emptyGarageWelcomeTitle, isNotEmpty);
+        expect(i18n.emptyGarageWelcomeSubtitle, isNotEmpty);
+        expect(i18n.addGuitarAndAmpFirst, isNotEmpty);
+        expect(i18n.privacyGuarantee, isNotEmpty);
+      }
+      i18n.setLanguage(AppLanguage.sr);
+    });
+
+    test('StorageService na svežoj instalaciji počinje sa praznom listom opreme', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      final gear = await storage.loadUserGear();
+      expect(gear, isEmpty);
     });
   });
 }

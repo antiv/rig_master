@@ -58,3 +58,6 @@ android/deploy.env
 *.apk
 *.ipa
 .codegraph/
+
+# Generisani store screenshot-ovi (marketing/screenshots/make_screenshots.py)
+marketing/screenshots/out/

@@ -151,7 +151,7 @@ class GearGarageScreen extends StatelessWidget {
             child: Column(
               children: [
                 Text(
-                  'Nema opreme u kategoriji $categoryLabel.',
+                  i18n.noGearInCategory(categoryLabel),
                   style: const TextStyle(
                     fontSize: 13,
                     color: RigColors.textMuted,
@@ -1183,7 +1183,6 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 10),
                         decoration: BoxDecoration(
-                          color: RigColors.bgCard,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: alreadyOwned
@@ -1191,7 +1190,11 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                                 : RigColors.border,
                           ),
                         ),
-                        child: ListTile(
+                        child: Material(
+                          color: RigColors.bgCard,
+                          borderRadius: BorderRadius.circular(14),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 6,
@@ -1226,7 +1229,8 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                             child: Text(alreadyOwned ? i18n.addedBtn : i18n.addBtn),
                           ),
                         ),
-                      );
+                      ),
+                    );
                     },
                   ),
                 ),
