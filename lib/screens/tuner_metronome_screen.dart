@@ -107,6 +107,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
   Timer? _referenceLoopTimer;
   double _detectedFrequencyHz = 0.0;
   final List<double> _recentFreqWindow = [];
+  DateTime? _lastValidPitchAt;
 
   /// Za interaktivnu proveru i fino podešavanje kada mikrofon miruje
   double _manualTestCentsOffset = 0.0;
@@ -256,6 +257,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
         _micListening = false;
         _detectedFrequencyHz = 0.0;
         _recentFreqWindow.clear();
+        _lastValidPitchAt = null;
       });
       return;
     }
@@ -264,19 +266,50 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
     final started = await _audio.startMicrophonePitchDetection(
       onPitch: (freq, rms) {
         if (!mounted) return;
-        setState(() {
-          if (freq >= 28.0 && freq <= 1150.0) {
-            _recentFreqWindow.add(freq);
-            if (_recentFreqWindow.length > 5) {
-              _recentFreqWindow.removeAt(0);
-            }
-            final sorted = List<double>.from(_recentFreqWindow)..sort();
-            _detectedFrequencyHz = sorted[sorted.length ~/ 2];
-          } else if (rms < 0.008) {
-            _recentFreqWindow.clear();
-            _detectedFrequencyHz = 0.0;
+        final now = DateTime.now();
+        if (freq >= 28.0 && freq <= 1150.0) {
+          _lastValidPitchAt = now;
+          _recentFreqWindow.add(freq);
+          if (_recentFreqWindow.length > 5) {
+            _recentFreqWindow.removeAt(0);
           }
-        });
+          final sorted = List<double>.from(_recentFreqWindow)..sort();
+          final median = sorted[sorted.length ~/ 2];
+
+          double smoothed = median;
+          if (_detectedFrequencyHz > 25.0) {
+            final centsDiff =
+                (1200.0 * (math.log(median / _detectedFrequencyHz) / math.ln2))
+                    .abs();
+            if (centsDiff < 80.0) {
+              // Eksponencijalno peglanje sitnih oscilacija da igla i tekst ne skaču
+              smoothed = (_detectedFrequencyHz * 0.65) + (median * 0.35);
+            } else {
+              // Nova žica / nota — resetuj prozor na novu frekvenciju
+              _recentFreqWindow
+                ..clear()
+                ..add(freq);
+            }
+          }
+
+          if ((smoothed - _detectedFrequencyHz).abs() >= 0.05) {
+            setState(() {
+              _detectedFrequencyHz = smoothed;
+            });
+          }
+        } else if (rms < 0.008) {
+          // Zadrži poslednje očitavanje ~1.2s nakon što žica utihne kako UI ne bi treperio
+          final lastAt = _lastValidPitchAt;
+          if (lastAt != null &&
+              now.difference(lastAt).inMilliseconds >= 1200 &&
+              _detectedFrequencyHz != 0.0) {
+            setState(() {
+              _recentFreqWindow.clear();
+              _detectedFrequencyHz = 0.0;
+              _lastValidPitchAt = null;
+            });
+          }
+        }
       },
     );
 
@@ -333,10 +366,15 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
           a4Hz: _a4CalibrationHz.toDouble(),
         );
       }
+      // Ako je okinuta žica blizu trenutno izabrane žice (±130 centi), drži fokus na njoj;
+      // u suprotnom automatski prepoznaj najbližu žicu iz aktivnog štima.
+      final centsToLocked =
+          (1200.0 * (math.log(_detectedFrequencyHz / targetHz) / math.ln2))
+              .abs();
       return analyzePresetPitch(
         _detectedFrequencyHz,
         _selectedTuning,
-        lockedString: _lockedString,
+        lockedString: centsToLocked <= 130.0 ? activeStr : null,
         a4Hz: _a4CalibrationHz.toDouble(),
       );
     }
@@ -1098,7 +1136,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
               ],
               const SizedBox(height: 12),
 
-              // Skala i igla štimera
+              // Skala i igla štimera (fiksne dimenzije bez pomeranja elemenata)
               SizedBox(
                 height: 185,
                 width: double.infinity,
@@ -1114,42 +1152,67 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Text(
-                                pitch.noteName,
-                                style: TextStyle(
-                                  fontSize: 48,
-                                  fontWeight: FontWeight.w900,
-                                  height: 1.0,
-                                  color: pitch.isInTune
-                                      ? RigColors.ledGreen
-                                      : RigColors.textPrimary,
-                                ),
+                          SizedBox(
+                            height: 52,
+                            child: Center(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    pitch.noteName,
+                                    style: TextStyle(
+                                      fontSize: 48,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.0,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                      color: (_micListening &&
+                                              _detectedFrequencyHz <= 25.0)
+                                          ? RigColors.textPrimary
+                                          : (pitch.isInTune
+                                              ? RigColors.ledGreen
+                                              : RigColors.textPrimary),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    '${pitch.octave}',
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                      color: RigColors.amberLight,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 3),
-                              Text(
-                                '${pitch.octave}',
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  color: RigColors.amberLight,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            _micListening && _detectedFrequencyHz > 25.0
-                                ? '${pitch.detectedHz.toStringAsFixed(1)} Hz  •  Cilj: ${pitch.targetHz.toStringAsFixed(2)} Hz (${pitch.cents >= 0 ? "+" : ""}${pitch.cents.toStringAsFixed(0)} ct)'
-                                : 'Ciljana frekvencija (${activeStr.stringNumber}. žica): ${activeStr.frequencyForA4(_a4CalibrationHz.toDouble()).toStringAsFixed(2)} Hz',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: RigColors.textSecondary,
+                          SizedBox(
+                            height: 18,
+                            child: Center(
+                              child: Text(
+                                _micListening && _detectedFrequencyHz > 25.0
+                                    ? '${pitch.detectedHz.toStringAsFixed(1)} Hz  •  Cilj ${pitch.targetHz.toStringAsFixed(1)} Hz (${pitch.cents >= 0 ? "+" : ""}${pitch.cents.toStringAsFixed(0)} ct)'
+                                    : 'Cilj (${activeStr.stringNumber}. žica ${activeStr.fullNote}): ${activeStr.frequencyForA4(_a4CalibrationHz.toDouble()).toStringAsFixed(2)} Hz',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: RigColors.textSecondary,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -1159,118 +1222,141 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                 ),
               ),
 
-              // Statusna traka (TAČAN ŠTIM / PRENISKO / PREVISOKO)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: pitch.isInTune
-                      ? RigColors.ledGreen.withValues(alpha: 0.16)
-                      : RigColors.amber.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: pitch.isInTune
-                        ? RigColors.ledGreen.withValues(alpha: 0.5)
-                        : RigColors.amber.withValues(alpha: 0.45),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      pitch.isInTune
+              // Statusna traka fiksne visine (44px, uvek 1 red — nikad ne pomera elemente ispod)
+              Builder(
+                builder: (context) {
+                  final isWaitingForMic =
+                      _micListening && _detectedFrequencyHz <= 25.0;
+                  final Color bannerBg = isWaitingForMic
+                      ? RigColors.bgSurface
+                      : (pitch.isInTune
+                          ? RigColors.ledGreen.withValues(alpha: 0.16)
+                          : RigColors.amber.withValues(alpha: 0.14));
+                  final Color bannerBorder = isWaitingForMic
+                      ? RigColors.guitarCyan.withValues(alpha: 0.45)
+                      : (pitch.isInTune
+                          ? RigColors.ledGreen.withValues(alpha: 0.5)
+                          : RigColors.amber.withValues(alpha: 0.45));
+                  final Color bannerFg = isWaitingForMic
+                      ? RigColors.guitarCyan
+                      : (pitch.isInTune
+                          ? RigColors.ledGreen
+                          : RigColors.amberLight);
+                  final IconData bannerIcon = isWaitingForMic
+                      ? LucideIcons.audioLines
+                      : (pitch.isInTune
                           ? LucideIcons.circleCheck
                           : (pitch.isFlat
                               ? LucideIcons.arrowUpRight
-                              : LucideIcons.arrowDownRight),
-                      size: 16,
-                      color: pitch.isInTune
-                          ? RigColors.ledGreen
-                          : RigColors.amberLight,
+                              : LucideIcons.arrowDownRight));
+                  final String bannerText = isWaitingForMic
+                      ? 'Okini žicu — mikrofon sluša...'
+                      : (pitch.isInTune
+                          ? i18n.inTuneLabel
+                          : (pitch.isFlat
+                              ? i18n.flatTightenLabel
+                              : i18n.sharpLoosenLabel));
+
+                  return Container(
+                    width: double.infinity,
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: bannerBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: bannerBorder),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          bannerIcon,
+                          size: 16,
+                          color: bannerFg,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            bannerText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: bannerFg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+
+              // Dugmad za zvučnu reprodukciju referentnog tona izabrane žice
+              SizedBox(
+                height: 44,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _playSelectedStringReference,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: RigColors.guitarCyan,
+                          foregroundColor: const Color(0xFF111318),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          minimumSize: const Size.fromHeight(44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(LucideIcons.volume2, size: 17),
+                        label: Text(
+                          'Odsviraj ${activeStr.stringNumber}. žicu (${activeStr.fullNote})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        (_micListening && _detectedFrequencyHz <= 25.0)
-                            ? 'Okini žicu ispred mikrofona ili dodirni žicu ispod za referentni ton'
-                            : (pitch.isInTune
-                                ? i18n.inTuneLabel
-                                : (pitch.isFlat
-                                    ? i18n.flatTightenLabel
-                                    : i18n.sharpLoosenLabel)),
-                        textAlign: TextAlign.center,
+                    FilterChip(
+                      selected: _repeatReferenceTone,
+                      showCheckmark: false,
+                      selectedColor: RigColors.amber.withValues(alpha: 0.22),
+                      backgroundColor: RigColors.bgSurface,
+                      side: BorderSide(
+                        color: _repeatReferenceTone
+                            ? RigColors.amber
+                            : RigColors.border,
+                      ),
+                      onSelected: _toggleRepeatReferenceLoop,
+                      avatar: Icon(
+                        LucideIcons.repeat,
+                        size: 14,
+                        color: _repeatReferenceTone
+                            ? RigColors.amberLight
+                            : RigColors.textSecondary,
+                      ),
+                      label: Text(
+                        'Loop',
                         style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: pitch.isInTune
-                              ? RigColors.ledGreen
-                              : RigColors.amberLight,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _repeatReferenceTone
+                              ? RigColors.amberLight
+                              : RigColors.textPrimary,
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 12),
-
-              // Dugmad za zvučnu reprodukciju referentnog tona izabrane žice
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _playSelectedStringReference,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: RigColors.guitarCyan,
-                        foregroundColor: const Color(0xFF111318),
-                        padding: const EdgeInsets.symmetric(vertical: 11),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon: const Icon(LucideIcons.volume2, size: 17),
-                      label: Text(
-                        'Odsviraj ${activeStr.stringNumber}. žicu (${activeStr.fullNote})',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilterChip(
-                    selected: _repeatReferenceTone,
-                    showCheckmark: false,
-                    selectedColor: RigColors.amber.withValues(alpha: 0.22),
-                    backgroundColor: RigColors.bgSurface,
-                    side: BorderSide(
-                      color: _repeatReferenceTone
-                          ? RigColors.amber
-                          : RigColors.border,
-                    ),
-                    onSelected: _toggleRepeatReferenceLoop,
-                    avatar: Icon(
-                      LucideIcons.repeat,
-                      size: 14,
-                      color: _repeatReferenceTone
-                          ? RigColors.amberLight
-                          : RigColors.textSecondary,
-                    ),
-                    label: Text(
-                      'Loop',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: _repeatReferenceTone
-                            ? RigColors.amberLight
-                            : RigColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ],
           ),

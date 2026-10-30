@@ -71,7 +71,15 @@ import UIKit
 
   private func ensurePlaybackSession() {
     let session = AVAudioSession.sharedInstance()
-    if !isListeningPitch {
+    if isListeningPitch {
+      try? session.setCategory(
+        .playAndRecord,
+        mode: .default,
+        options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers]
+      )
+      try? session.overrideOutputAudioPort(.speaker)
+      try? session.setActive(true)
+    } else {
       try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
       try? session.setActive(true)
     }
@@ -82,6 +90,7 @@ import UIKit
     if isTone {
       activeTonePlayer?.stop()
       if let player = try? AVAudioPlayer(data: data) {
+        player.volume = 1.0
         player.prepareToPlay()
         player.play()
         activeTonePlayer = player
@@ -93,9 +102,11 @@ import UIKit
       if cached.isPlaying {
         cached.pause()
       }
+      cached.volume = 1.0
       cached.currentTime = 0
       cached.play()
     } else if let player = try? AVAudioPlayer(data: data) {
+      player.volume = 1.0
       player.prepareToPlay()
       players[key] = player
       player.play()
@@ -136,9 +147,10 @@ import UIKit
     do {
       try session.setCategory(
         .playAndRecord,
-        mode: .measurement,
+        mode: .default,
         options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers]
       )
+      try session.overrideOutputAudioPort(.speaker)
       try session.setActive(true)
     } catch {
       return false
@@ -201,6 +213,9 @@ import UIKit
     }
     audioEngine = nil
     isListeningPitch = false
+    let session = AVAudioSession.sharedInstance()
+    try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+    try? session.setActive(true)
   }
 
   /// Normalized autocorrelation / YIN-inspired fundamental pitch detector (30 Hz – 1100 Hz).

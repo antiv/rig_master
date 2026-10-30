@@ -142,6 +142,7 @@ class MainActivity : FlutterActivity() {
                     .build()
 
                 track.write(wavBytes, 44, pcmLength)
+                track.setVolume(AudioTrack.getMaxVolume())
                 if (isTone) {
                     activeToneTrack = track
                 }

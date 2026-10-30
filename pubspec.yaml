@@ -1,7 +1,7 @@
 name: rig_master
 description: "RigMaster — AI & algorithmic guitar, amp, and pedal tone dialer."
 publish_to: 'none'
-version: 1.0.4+6
+version: 1.0.4+7
 
 environment:
   sdk: ^3.7.0
