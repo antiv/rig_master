@@ -41,6 +41,13 @@ void main() {
     await tester.pumpAndSettle();
     await saveShot('02_wizard_step1_instruments');
 
+    // Korak 2 za Električne gitare (Strat, Tele, LP, SG, Superstrat...)
+    await tester.tap(find.text('Električna gitara'));
+    await tester.pumpAndSettle();
+    await saveShot('02c_wizard_step2_electric_guitars');
+    await tester.tap(find.text('Nazad'));
+    await tester.pumpAndSettle();
+
     // Skroluj da se vidi i Ukulele u koraku 1
     final ukeFinder = find.text('Ukulele');
     await tester.scrollUntilVisible(ukeFinder, 120, scrollable: find.byType(Scrollable).last);

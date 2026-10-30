@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:rig_master/main.dart';
 import 'package:rig_master/services/i18n_service.dart';
 import 'package:rig_master/services/storage_service.dart';

@@ -6,6 +6,7 @@ import '../models/gear_item.dart';
 import '../services/i18n_service.dart';
 import '../services/tone_engine_service.dart';
 import '../theme.dart';
+import '../widgets/gear_silhouette_icon.dart';
 
 class GearGarageScreen extends StatelessWidget {
   const GearGarageScreen({
@@ -1551,18 +1552,31 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                   ),
                 ),
                 if (_selectedType != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    _selectedSubtype == null
-                        ? '${_selectedType!.emoji} ${_selectedType!.title}'
-                        : '${_selectedType!.emoji} ${_selectedType!.title}  ›  ${_selectedSubtype!.title}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: RigColors.textPrimary,
-                    ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      GearSilhouetteIcon(
+                        id: _selectedSubtype?.id ?? _selectedType!.id,
+                        category: _category,
+                        size: 18,
+                        showContainer: false,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _selectedSubtype == null
+                              ? _selectedType!.title
+                              : '${_selectedType!.title}  ›  ${_selectedSubtype!.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: RigColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ],
@@ -1625,19 +1639,10 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                   padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: RigColors.bgSurface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: RigColors.borderSubtle),
-                        ),
-                        child: Text(
-                          type.emoji,
-                          style: const TextStyle(fontSize: 22),
-                        ),
+                      GearSilhouetteIcon(
+                        id: type.id,
+                        category: _category,
+                        size: 50,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1714,6 +1719,12 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                   padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
+                      GearSilhouetteIcon(
+                        id: sub.id,
+                        category: _category,
+                        size: 50,
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
