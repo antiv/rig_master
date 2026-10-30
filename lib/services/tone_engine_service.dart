@@ -1454,29 +1454,49 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
   Future<GearItem> identifyGearSpecs({
     required String query,
     required GearCategory category,
+    String? wizardTypeId,
+    String? wizardTypeTitle,
+    String? wizardSubtypeId,
+    String? wizardSubtypeTitle,
+    String? subTypeHint,
   }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
       throw Exception('Unesi naziv marke i modela (npr. Kramer Assault FR).');
     }
 
+    final contextInfo = [
+      if (wizardTypeTitle != null && wizardTypeTitle.isNotEmpty)
+        'Izabrana vrsta u čarobnjaku: "$wizardTypeTitle" (id: $wizardTypeId)',
+      if (wizardSubtypeTitle != null && wizardSubtypeTitle.isNotEmpty)
+        'Izabrani podtip u čarobnjaku: "$wizardSubtypeTitle" (id: $wizardSubtypeId)',
+      if (subTypeHint != null && subTypeHint.trim().isNotEmpty)
+        'Trenutni tip u formi: "${subTypeHint.trim()}"',
+    ].join('\n');
+
     final llmResult = await _callLlmStructured(
       prompt: '''
-Ti si stručnjak za gitarsku opremu, električne gitare, pojačala i efekt pedale.
-Korisnik unosi sledeći komad opreme u kategoriji "${category.labelSr}": "$trimmed".
-(Napomena: korisnik možda napravi slovnu grešku, npr. "Kramer assalut fl" -> prepoznaj da je to "Kramer Assault FR", ili ako unese kopiju poput "RotmanStraus Strat", prepoznaj da je to "Single-Coil (SSS) Stratocaster kopija").
-
-ZADATAK:
-1. Odredi tačan `brand` (proizvođač) i `name` (model).
-2. Odredi precizan `subType`:
-   - Za gitare obavezno navedi konfiguraciju magneta i specijalne opcije, npr. "HH + Push/Pull Coil-Split (Floyd Rose)", "Single-Coil (SSS)", "HSS Superstrat", "Dual Humbucker (HH)".
-   - Za pojačala navedi tip, npr. "Modeling Combo", "British Tube Amp", "Clean Tube Combo", "Solid-State Practice Amp".
-   - Za pedale navedi vrstu efekta, npr. "Overdrive", "Hard-Clipping Distortion", "Fuzz", "Analog Delay", "Chorus".
-3. Napiši kratak, koristan `description` na srpskom jeziku (latinica, 1 rečenica o karakteru zvuka i specifičnostima).
-4. Sastavi listu `controls` sa SVIM STVARNIM fizičkim preklopnicima i potenciometrima na tom modelu:
-   - Za preklopnik magneta ili kanala koristi `type: "selector"` i navedi stvarne pozicije u `options` (npr. `["Bridge", "Bridge + Neck", "Neck"]`).
-   - Ako gitara ima Push/Pull Coil-Split (Coil Tap), obavezno dodaj kontrolu `id: "coil_split"`, `label: "Coil-Split (Push/Pull)"`, `type: "switchToggle"`, `options: ["Humbucker (Uvučen)", "Single-Coil (Izvučen)"]`.
-   - Za sve rotacione potenciometre koristi `type: "knob"` (npr. `Bridge Vol`, `Neck Vol`, `Master Tone`, `Gain`, `Bass`, `Middle`, `Treble`, `Drive`, `Level`...).
+Ti si vrhunski stručnjak za muzičke instrumente (klasične, akustične, ozvučene akustične, električne i bas gitare, ukulele), pojačala i efekt pedale.
+Korisnik unosi komad opreme u kategoriji "${category.labelSr}": "$trimmed".
+${contextInfo.isNotEmpty ? '\nKONTEKST KOJI JE KORISNIK VEĆ IZABRAO:\n$contextInfo\n' : ''}
+STRIKTNA PRAVILA PROTIV HALUCINACIJA (OBAVEZNO POŠTUJ):
+1. Ako je instrument KLASIČNA GITARA bez elektronike (npr. Musima Classic / Euro Classic, Yamaha C40/CG, Alhambra, Córdoba C5, Hora, Admira, Kremona, Hohner HC06) ili je u kontekstu izabrana klasična/akustična gitara bez ozvuke:
+   - ZABRANJENO je izmišljati magnete (Humbucker, Single-Coil, P-90), Coil-Split ili elektronske potenciometre (Volume, Tone)!
+   - `subType` MORA biti "Klasična gitara (Najlonske žice)" (za klasičnu) ili "Akustična gitara (Dreadnought)" / "Akustična gitara (Concert / OM)" (za akustičnu sa čeličnim žicama).
+   - `controls` za neozvučenu klasičnu/akustičnu gitaru i ukulele MORAJU biti isključivo akustični parametri sviranja:
+     * `id: "picking_pos"`, `label: "Pozicija desne ruke (Otvor vs Kobilica)"`, `type: "selector"`, `options: ["Dolce / Tasto (Iznad vrata - toplo)", "Normale (Iznad otvora - balansirano)", "Ponticello (Blizu kobilice - oštro)"]`
+     * `id: "attack_style"`, `label: "Tehnika okidanja (Prsti / Nokti)"`, `type: "selector"`, `options: ["Apoyando (Pun solo udarac)", "Tirando (Slobodni prsti - arpeđo)", "Strumming (Ritam / Akordi)"]`
+     * `id: "dynamics"`, `label: "Dinamika / Projekcija (0-10)"`, `type: "knob"`
+2. Ako je instrument OZVUČENA AKUSTIČNA ili OZVUČENA KLASIČNA gitara (samo kada model stvarno ima preamp/piezo, npr. CE, SCE, NTX, NCX, APX, Stage, EQ) ili je korisnik izabrao ozvučenu kategoriju:
+   - ZABRANJENO je stavljati Humbucker / Single-Coil preklopnike ili Coil-Split!
+   - `subType` je "Ozvučena akustična (Piezo + Preamp EQ)" ili "Ozvučena klasična gitara (Piezo + EQ)".
+   - `controls` su kontrole ugrađenog predpojačala (`Preamp Volume`, `Bass`, `Middle`, `Treble`).
+3. Ako je instrument BAS GITARA (Precision, Jazz Bass, StingRay, Ibanez SR, Yamaha BB...):
+   - `subType` mora počinjati sa "Bas gitara (...)".
+   - Navedi stvarne bas kontrole (`Master Volume`, `Master Tone`, `Pickup Blend` ili aktivni EQ), bez gitarskih 5-way preklopnika.
+4. Samo za ELEKTRIČNE GITARE navedi tačnu konfiguraciju magneta (`Single-Coil (SSS)`, `HSS`, `Dual Humbucker (HH)`, `HH + Push/Pull Coil-Split`), preklopnik magneta i stvarne fizičke potenciometre tog modela.
+5. Za pojačala i pedale navedi tačan `subType` i stvarne fizičke kontrole na tom modelu.
+6. Napiši kratak, tačan `description` na srpskom jeziku (latinica, 1 rečenica).
 ''',
       schema: _geminiGearIdentifySchema,
     );
@@ -1489,7 +1509,7 @@ ZADATAK:
           .toList();
 
       if (controls.isNotEmpty) {
-        return GearItem(
+        final rawItem = GearItem(
           id: 'custom_ai_${DateTime.now().millisecondsSinceEpoch}',
           brand: parsed['brand'] as String? ?? '',
           name: parsed['name'] as String? ?? trimmed,
@@ -1500,16 +1520,265 @@ ZADATAK:
           controls: controls,
           isCustom: true,
         );
+        return _sanitizeIdentifiedGear(
+          rawItem,
+          query: trimmed,
+          wizardTypeId: wizardTypeId,
+          wizardSubtypeId: wizardSubtypeId,
+          subTypeHint: subTypeHint,
+        );
       }
     }
 
-    return _buildFallbackIdentifiedGear(trimmed, category);
+    final fallback = _buildFallbackIdentifiedGear(
+      trimmed,
+      category,
+      wizardTypeId: wizardTypeId,
+      wizardSubtypeId: wizardSubtypeId,
+      subTypeHint: subTypeHint,
+    );
+    return _sanitizeIdentifiedGear(
+      fallback,
+      query: trimmed,
+      wizardTypeId: wizardTypeId,
+      wizardSubtypeId: wizardSubtypeId,
+      subTypeHint: subTypeHint,
+    );
+  }
+
+  /// Deterministički filter koji sprečava da AI (ili fallback) halucinira
+  /// humbuckere, coil-split i potenciometre na klasičnim, akustičnim ili ukulele instrumentima.
+  GearItem _sanitizeIdentifiedGear(
+    GearItem item, {
+    required String query,
+    String? wizardTypeId,
+    String? wizardSubtypeId,
+    String? subTypeHint,
+  }) {
+    if (item.category != GearCategory.guitar) return item;
+
+    final qLower = query.toLowerCase();
+    final hintLower = (subTypeHint ?? '').toLowerCase();
+    final subLower = item.subType.toLowerCase();
+    final combined = '$qLower $hintLower $subLower ${wizardTypeId ?? ''} ${wizardSubtypeId ?? ''}'.toLowerCase();
+
+    // Da li je eksplicitno u pitanju električna gitara tipa Les Paul Classic / Classic Vibe?
+    final isExplicitElectricClassic = qLower.contains('les paul') ||
+        qLower.contains('classic vibe') ||
+        qLower.contains('classic player') ||
+        qLower.contains('strat') ||
+        qLower.contains('telecaster') ||
+        qLower.contains('superstrat') ||
+        wizardTypeId == 'el_guitar';
+
+    // Detekcija klasične gitare (uključujući Musima Euro Classic, Alhambra, Cordoba, Yamaha C/CG...)
+    final isClassicalByQuery = !isExplicitElectricClassic &&
+        (qLower.contains('musima') ||
+            qLower.contains('euro classic') ||
+            qLower.contains('resonata') ||
+            qLower.contains('klasičn') ||
+            qLower.contains('klasicn') ||
+            qLower.contains('classical') ||
+            qLower.contains('najlon') ||
+            qLower.contains('nylon') ||
+            qLower.contains('flamenco') ||
+            qLower.contains('cordoba') ||
+            qLower.contains('córdoba') ||
+            qLower.contains('alhambra') ||
+            qLower.contains('admira') ||
+            qLower.contains('kremona') ||
+            qLower.contains('hora ') ||
+            qLower.contains('hohner hc') ||
+            RegExp(r'\byamaha\s+(c\d+|cg\w*|ntx\w*|ncx\w*)\b').hasMatch(qLower));
+
+    final isClassical = wizardTypeId == 'classical_guitar' ||
+        (wizardSubtypeId != null && wizardSubtypeId.startsWith('cls_')) ||
+        isClassicalByQuery ||
+        (!isExplicitElectricClassic &&
+            (hintLower.contains('klasičn') || hintLower.contains('najlon')));
+
+    // Detekcija ozvuke (preamp / piezo / electro)
+    final hasElectroMarkers = wizardSubtypeId == 'cls_electro' ||
+        wizardTypeId == 'acoustic_electro' ||
+        (wizardSubtypeId != null && wizardSubtypeId.startsWith('eaco_')) ||
+        wizardSubtypeId == 'uke_elec' ||
+        qLower.contains('ozvučen') ||
+        qLower.contains('ozvucen') ||
+        qLower.contains('electro') ||
+        qLower.contains('preamp') ||
+        qLower.contains('piezo') ||
+        qLower.contains('fishman') ||
+        qLower.contains('ntx') ||
+        qLower.contains('ncx') ||
+        qLower.contains('apx') ||
+        qLower.contains('stage') ||
+        RegExp(r'\b\w+(ce|sce|eq)\b').hasMatch(qLower);
+
+    if (isClassical) {
+      if (hasElectroMarkers && wizardSubtypeId != 'cls_acoustic') {
+        const targetSub = 'Ozvučena klasična gitara (Piezo + EQ)';
+        return item.copyWith(
+          subType: targetSub,
+          description: _cleanHallucinatedDescription(
+            item.description,
+            fallback: 'Ozvučena klasična gitara sa najlonskim žicama i aktivnim piezo predpojačalom.',
+          ),
+          controls: defaultControlsForCustom(GearCategory.guitar, targetSub),
+        );
+      } else {
+        const targetSub = 'Klasična gitara (Najlonske žice)';
+        return item.copyWith(
+          subType: targetSub,
+          description: _cleanHallucinatedDescription(
+            item.description,
+            fallback: 'Tradicionalna klasična gitara sa najlonskim žicama, toplim koncertnim tonom i prirodnom akustičnom projekcijom.',
+          ),
+          controls: defaultControlsForCustom(GearCategory.guitar, targetSub),
+        );
+      }
+    }
+
+    // Detekcija Ukulelea
+    final isUkulele = wizardTypeId == 'ukulele_inst' ||
+        (wizardSubtypeId != null && wizardSubtypeId.startsWith('uke_')) ||
+        combined.contains('ukulele') ||
+        qLower.contains('kala ') ||
+        qLower.contains('flight nus') ||
+        qLower.contains('lanikai') ||
+        qLower.contains('mahalo');
+
+    if (isUkulele) {
+      if (hasElectroMarkers && wizardSubtypeId != 'uke_aco') {
+        const targetSub = 'Ukulele (Ozvučeni sa EQ)';
+        return item.copyWith(
+          subType: targetSub,
+          description: _cleanHallucinatedDescription(
+            item.description,
+            fallback: 'Ozvučeni ukulele sa ugrađenim piezo predpojačalom i EQ kontrolama.',
+          ),
+          controls: defaultControlsForCustom(GearCategory.guitar, targetSub),
+        );
+      } else {
+        const targetSub = 'Ukulele (Akustični Soprano/Concert)';
+        return item.copyWith(
+          subType: targetSub,
+          description: _cleanHallucinatedDescription(
+            item.description,
+            fallback: 'Akustični ukulele sa najlonskim žicama i vedrim ostrvskim tonom.',
+          ),
+          controls: defaultControlsForCustom(GearCategory.guitar, targetSub),
+        );
+      }
+    }
+
+    // Detekcija Akustične gitare (Obična vs Ozvučena)
+    final isAcousticByQuery = !isExplicitElectricClassic &&
+        (qLower.contains('akustičn') ||
+            qLower.contains('akusticn') ||
+            qLower.contains('acoustic') ||
+            qLower.contains('dreadnought') ||
+            qLower.contains('auditorium') ||
+            qLower.contains('martin d') ||
+            qLower.contains('martin 000') ||
+            qLower.contains('takamine') ||
+            qLower.contains('taylor ') ||
+            qLower.contains('gibson j-45') ||
+            qLower.contains('fender cd-') ||
+            qLower.contains('epiphone dr-') ||
+            qLower.contains('cort earth') ||
+            RegExp(r'\byamaha\s+(f310|fg\w*|fs\w*|apx\w*)\b').hasMatch(qLower));
+
+    final isUnpluggedAcoustic = wizardTypeId == 'acoustic_unplugged' ||
+        (wizardSubtypeId != null && wizardSubtypeId.startsWith('aco_')) ||
+        (isAcousticByQuery && !hasElectroMarkers);
+
+    if (isUnpluggedAcoustic) {
+      final targetSub = wizardSubtypeId == 'aco_concert'
+          ? 'Akustična gitara (Concert / OM)'
+          : (wizardSubtypeId == 'aco_jumbo_12'
+              ? 'Akustična gitara (Jumbo)'
+              : 'Akustična gitara (Dreadnought)');
+      return item.copyWith(
+        subType: targetSub,
+        description: _cleanHallucinatedDescription(
+          item.description,
+          fallback: 'Akustična gitara sa čeličnim žicama i prirodnom rezonancom drvenog korpusa.',
+        ),
+        controls: defaultControlsForCustom(GearCategory.guitar, targetSub),
+      );
+    }
+
+    final isElectroAcoustic = wizardTypeId == 'acoustic_electro' ||
+        (wizardSubtypeId != null && wizardSubtypeId.startsWith('eaco_')) ||
+        (isAcousticByQuery && hasElectroMarkers);
+
+    if (isElectroAcoustic) {
+      const targetSub = 'Ozvučena akustična (Cutaway EQ)';
+      return item.copyWith(
+        subType: targetSub,
+        description: _cleanHallucinatedDescription(
+          item.description,
+          fallback: 'Ozvučena akustična gitara sa piezo magnetom i aktivnim EQ predpojačalom.',
+        ),
+        controls: defaultControlsForCustom(GearCategory.guitar, targetSub),
+      );
+    }
+
+    // Detekcija Bas gitare
+    final isBass = wizardTypeId == 'bass_guitar' ||
+        (wizardSubtypeId != null && wizardSubtypeId.startsWith('bass_')) ||
+        qLower.contains('bass') ||
+        qLower.contains('p-bass') ||
+        qLower.contains('j-bass') ||
+        qLower.contains('stingray') ||
+        qLower.contains('soundgear');
+
+    if (isBass) {
+      // Ukloni eventualne halucinirane gitarske 5-way preklopnike ili coil-split
+      final hasHallucinatedGuitarControls = item.controls.any(
+        (c) =>
+            c.id.toLowerCase().contains('coil') ||
+            c.label.toLowerCase().contains('5-way') ||
+            c.label.toLowerCase().contains('floyd'),
+      );
+      final targetSub = item.subType.toLowerCase().contains('bas')
+          ? item.subType
+          : (wizardSubtypeId == 'bass_jazz'
+              ? 'Bas gitara (Jazz Dual Single-Coil)'
+              : (wizardSubtypeId == 'bass_modern'
+                  ? 'Bas gitara (Modern Active HH)'
+                  : 'Bas gitara (Precision Split-Coil)'));
+      if (hasHallucinatedGuitarControls || !item.subType.toLowerCase().contains('bas')) {
+        return item.copyWith(
+          subType: targetSub,
+          controls: defaultControlsForCustom(GearCategory.guitar, targetSub),
+        );
+      }
+    }
+
+    return item;
+  }
+
+  String _cleanHallucinatedDescription(String desc, {required String fallback}) {
+    final lower = desc.toLowerCase();
+    if (lower.contains('humbucker') ||
+        lower.contains('single-coil') ||
+        lower.contains('coil-split') ||
+        lower.contains('floyd rose') ||
+        lower.contains('potenciomet') ||
+        lower.contains('automatski prepoznata')) {
+      return fallback;
+    }
+    return desc;
   }
 
   GearItem _buildFallbackIdentifiedGear(
     String rawQuery,
-    GearCategory category,
-  ) {
+    GearCategory category, {
+    String? wizardTypeId,
+    String? wizardSubtypeId,
+    String? subTypeHint,
+  }) {
     final lower = rawQuery.toLowerCase();
     if (category == GearCategory.guitar &&
         (lower.contains('kramer') || lower.contains('assault') || lower.contains('assalut'))) {
@@ -1517,15 +1786,57 @@ ZADATAK:
           .firstWhere((g) => g.id == 'gtr_kramer_assault_fr');
     }
 
-    final parts = rawQuery.split(' ');
-    final brand = parts.length > 1 ? parts.first : '';
+    final parts = rawQuery.split(RegExp(r'\s+'));
+    final brand = parts.length > 1 ? parts.first : 'Custom';
     final name =
         parts.length > 1 ? parts.sublist(1).join(' ') : rawQuery;
 
-    String subType = category.labelSr;
+    String subType = (subTypeHint != null && subTypeHint.trim().isNotEmpty)
+        ? subTypeHint.trim()
+        : category.labelSr;
+
     if (category == GearCategory.guitar) {
-      if (lower.contains('strat') || lower.contains('sss')) {
+      if (wizardTypeId == 'classical_guitar' ||
+          wizardSubtypeId == 'cls_acoustic' ||
+          lower.contains('musima') ||
+          lower.contains('euro classic') ||
+          lower.contains('klasičn') ||
+          lower.contains('classical') ||
+          lower.contains('alhambra') ||
+          lower.contains('cordoba') ||
+          lower.contains('c40')) {
+        subType = (wizardSubtypeId == 'cls_electro' || lower.contains('ozvučen') || lower.contains('ntx'))
+            ? 'Ozvučena klasična gitara (Piezo + EQ)'
+            : 'Klasična gitara (Najlonske žice)';
+      } else if (wizardTypeId == 'acoustic_unplugged' ||
+          (wizardSubtypeId != null && wizardSubtypeId.startsWith('aco_')) ||
+          lower.contains('dreadnought') ||
+          lower.contains('akustičn') ||
+          lower.contains('acoustic')) {
+        subType = 'Akustična gitara (Dreadnought)';
+      } else if (wizardTypeId == 'acoustic_electro' ||
+          (wizardSubtypeId != null && wizardSubtypeId.startsWith('eaco_')) ||
+          lower.contains('ozvučen')) {
+        subType = 'Ozvučena akustična (Cutaway EQ)';
+      } else if (wizardTypeId == 'ukulele_inst' ||
+          (wizardSubtypeId != null && wizardSubtypeId.startsWith('uke_')) ||
+          lower.contains('ukulele')) {
+        subType = (wizardSubtypeId == 'uke_elec' || lower.contains('eq'))
+            ? 'Ukulele (Ozvučeni sa EQ)'
+            : 'Ukulele (Akustični Soprano/Concert)';
+      } else if (wizardTypeId == 'bass_guitar' ||
+          (wizardSubtypeId != null && wizardSubtypeId.startsWith('bass_')) ||
+          lower.contains('bass') ||
+          lower.contains('bas ')) {
+        subType = wizardSubtypeId == 'bass_jazz'
+            ? 'Bas gitara (Jazz Dual Single-Coil)'
+            : (wizardSubtypeId == 'bass_modern'
+                ? 'Bas gitara (Modern Active HH)'
+                : 'Bas gitara (Precision Split-Coil)');
+      } else if (lower.contains('strat') || lower.contains('sss')) {
         subType = 'Single-Coil (SSS)';
+      } else if (lower.contains('tele')) {
+        subType = 'Single-Coil (SS) Tele';
       } else if (lower.contains('hss')) {
         subType = 'HSS Superstrat';
       } else if (lower.contains('split') || lower.contains('tap')) {
@@ -1546,7 +1857,13 @@ ZADATAK:
         subType = 'Overdrive';
       }
     } else {
-      subType = 'Combo / Head Amp';
+      if (wizardTypeId == 'amp_acoustic_cat' || lower.contains('acoustic') || lower.contains('akustičn')) {
+        subType = 'Akustično pojačalo (Acoustic Combo)';
+      } else if (wizardTypeId == 'amp_bass_cat' || lower.contains('bass') || lower.contains('ampeg') || lower.contains('rumble')) {
+        subType = 'Bas pojačalo (Bass Combo)';
+      } else {
+        subType = 'Combo / Head Amp';
+      }
     }
 
     return GearItem(
@@ -1555,7 +1872,7 @@ ZADATAK:
       name: name,
       category: category,
       subType: subType,
-      description: 'Automatski prepoznata konfiguracija kontrola.',
+      description: 'Prepoznata konfiguracija uređaja ($subType).',
       controls: defaultControlsForCustom(category, subType),
       isCustom: true,
     );

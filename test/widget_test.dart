@@ -304,5 +304,32 @@ void main() {
       expect(bassPreset.sections.first.guitarSetup.gearName, contains('Precision Bass'));
       expect(bassPreset.sections.first.ampSetup.gearName, contains('Ampeg'));
     });
+
+    test('Anti-halucinacija: Musima Euro Classic i klasične/akustične gitare nikada ne dobijaju humbuckere i potenciometre', () async {
+      // 1. Direktna pretraga za "Musima Euro Classic" bez vizard konteksta
+      final musima = await engine.identifyGearSpecs(
+        query: 'Musima Euro Classic',
+        category: GearCategory.guitar,
+      );
+      expect(musima.subType, equals('Klasična gitara (Najlonske žice)'));
+      expect(
+        musima.controls.any((c) => c.label.toLowerCase().contains('humbucker') || c.id.contains('pickup') || c.id.contains('vol')),
+        isFalse,
+      );
+      expect(musima.controls.map((c) => c.id), containsAll(['picking_pos', 'articulation', 'dynamics']));
+
+      // 2. Bilo koji nepoznat naziv unet unutar Klasične / Akustične kategorije u vizardu
+      final customClassical = await engine.identifyGearSpecs(
+        query: 'Stara koncertna gitara 1982',
+        category: GearCategory.guitar,
+        wizardTypeId: 'classical_guitar',
+        wizardSubtypeId: 'cls_acoustic',
+      );
+      expect(customClassical.subType, equals('Klasična gitara (Najlonske žice)'));
+      expect(
+        customClassical.controls.any((c) => c.id == 'pickup' || c.id == 'coil_split'),
+        isFalse,
+      );
+    });
   });
 }

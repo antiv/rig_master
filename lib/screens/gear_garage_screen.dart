@@ -1020,6 +1020,59 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
     }
   }
 
+  bool get _isUnpluggedInstrumentInForm {
+    if (_category != GearCategory.guitar) return false;
+    final subId = _selectedSubtype?.id ?? '';
+    final typeId = _selectedType?.id ?? '';
+    final subText = _subTypeCtrl.text.toLowerCase();
+    final hasElectro = subId == 'cls_electro' ||
+        subId.startsWith('eaco_') ||
+        subId == 'uke_elec' ||
+        typeId == 'acoustic_electro' ||
+        subText.contains('ozvučen') ||
+        subText.contains('piezo') ||
+        subText.contains('preamp') ||
+        subText.contains('eq');
+    if (hasElectro) return false;
+    return typeId == 'acoustic_unplugged' ||
+        typeId == 'classical_guitar' ||
+        typeId == 'ukulele_inst' ||
+        subId.startsWith('aco_') ||
+        subId == 'cls_acoustic' ||
+        subId == 'uke_aco' ||
+        subText.contains('akustičn') ||
+        subText.contains('klasičn') ||
+        subText.contains('najlon') ||
+        subText.contains('ukulele');
+  }
+
+  bool get _isElectricGuitarInForm {
+    if (_category != GearCategory.guitar) return false;
+    if (_isUnpluggedInstrumentInForm) return false;
+    final typeId = _selectedType?.id ?? '';
+    final subId = _selectedSubtype?.id ?? '';
+    final subText = _subTypeCtrl.text.toLowerCase();
+    if (typeId.isNotEmpty && typeId != 'el_guitar') return false;
+    if (subId.isNotEmpty &&
+        (subId.startsWith('aco_') ||
+            subId.startsWith('eaco_') ||
+            subId.startsWith('cls_') ||
+            subId.startsWith('bass_') ||
+            subId.startsWith('uke_'))) {
+      return false;
+    }
+    if (subText.contains('akustičn') ||
+        subText.contains('klasičn') ||
+        subText.contains('najlon') ||
+        subText.contains('ukulele') ||
+        subText.contains('bas gitara') ||
+        subText.contains('precision') ||
+        subText.contains('jazz bass')) {
+      return false;
+    }
+    return true;
+  }
+
   Future<void> _identifyWithAi([String? queryOverride]) async {
     final q = queryOverride ??
         '${_brandCtrl.text.trim()} ${_nameCtrl.text.trim()}'.trim();
@@ -1027,7 +1080,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Upiši naziv marke ili modela (npr. Kramer Assault FR) pa klikni na AI Prepoznaj.',
+            'Upiši naziv marke ili modela (npr. Musima Euro Classic ili Kramer Assault) pa klikni na AI Prepoznaj.',
           ),
         ),
       );
@@ -1043,6 +1096,11 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
       final item = await _toneEngine.identifyGearSpecs(
         query: q,
         category: _category,
+        wizardTypeId: _selectedType?.id,
+        wizardTypeTitle: _selectedType?.title,
+        wizardSubtypeId: _selectedSubtype?.id,
+        wizardSubtypeTitle: _selectedSubtype?.title,
+        subTypeHint: _subTypeCtrl.text,
       );
       if (!mounted) return;
 
@@ -1065,7 +1123,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
         if (knobs.isNotEmpty) {
           _customKnobsCtrl.text = knobs;
         }
-        _hasCoilSplit = hasSplit;
+        _hasCoilSplit = _isElectricGuitarInForm && hasSplit;
         _customDescription = item.description;
         _aiDetectedControls = item.controls;
       });
@@ -1281,48 +1339,167 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                     clipBehavior: Clip.none,
                     padding: const EdgeInsets.only(top: 8, bottom: 24),
                     children: [
-                      // Brzi šabloni za kopije i no-name opremu
-                      Text(
-                        i18n.quickTemplatesTitle,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: RigColors.textMuted,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: _templatesForCategory(_category).map((tpl) {
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: ActionChip(
-                                backgroundColor: RigColors.bgSurface,
-                                side: const BorderSide(color: RigColors.border),
-                                label: Text(
-                                  tpl.label,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
+                      // Ako je korisnik došao iz čarobnjaka (Korak 1 / Korak 2 / Korak 3),
+                      // prikaži izabrani kontekst i dugme Nazad umesto svih opštih šablona
+                      if (_selectedType != null) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: RigColors.bgSurface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: RigColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => setState(() => _customMode = false),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: RigColors.bgCard,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: RigColors.amber.withValues(alpha: 0.5)),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.arrowLeft,
+                                        size: 14,
+                                        color: RigColors.amberLight,
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Nazad',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: RigColors.amberLight,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                onPressed: () {
-                                  setState(() {
-                                    _aiDetectedControls = null;
-                                    _brandCtrl.text = tpl.defaultBrand;
-                                    _nameCtrl.text = tpl.defaultName;
-                                    _subTypeCtrl.text = tpl.subType;
-                                    _customKnobsCtrl.text = tpl.knobs;
-                                    _hasCoilSplit = tpl.coilSplit;
-                                  });
-                                },
                               ),
-                            );
-                          }).toList(),
+                              const SizedBox(width: 10),
+                              GearSilhouetteIcon(
+                                id: _selectedSubtype?.id ?? _selectedType!.id,
+                                category: _category,
+                                size: 32,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'IZABRANA KATEGORIJA U ČAROBNJAKU',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: RigColors.amberLight,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _selectedSubtype == null
+                                          ? _selectedType!.title
+                                          : '${_selectedType!.title}  ›  ${_selectedSubtype!.title}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: RigColors.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                        if (_selectedSubtype == null &&
+                            _selectedType!.subtypes.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: _selectedType!.subtypes.map((sub) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: ActionChip(
+                                    backgroundColor: RigColors.bgSurface,
+                                    side: const BorderSide(color: RigColors.border),
+                                    label: Text(
+                                      sub.title,
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      _selectedSubtype = sub;
+                                      _applySubtypeToCustomForm(sub);
+                                    },
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
+                      ] else ...[
+                        // Brzi šabloni samo kada korisnik NIJE izabrao vrstu u Koraku 1/2
+                        Text(
+                          i18n.quickTemplatesTitle,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: RigColors.textMuted,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: _templatesForCategory(_category).map((tpl) {
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ActionChip(
+                                  backgroundColor: RigColors.bgSurface,
+                                  side: const BorderSide(color: RigColors.border),
+                                  label: Text(
+                                    tpl.label,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _aiDetectedControls = null;
+                                      _brandCtrl.text = tpl.defaultBrand;
+                                      _nameCtrl.text = tpl.defaultName;
+                                      _subTypeCtrl.text = tpl.subType;
+                                      _customKnobsCtrl.text = tpl.knobs;
+                                      _hasCoilSplit = tpl.coilSplit;
+                                    });
+                                  },
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       Row(
                         children: [
@@ -1348,7 +1525,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      // AI dugme za automatsko pronalaženje kontrola
+                      // AI dugme za automatsko pronalaženje kontrola / karakteristika
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton.icon(
@@ -1374,7 +1551,9 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                           label: Text(
                             _identifyingAi
                                 ? i18n.aiIdentifyingProgress
-                                : i18n.aiIdentifyBtn,
+                                : (_isUnpluggedInstrumentInForm
+                                    ? 'AI Prepoznaj model i akustične karakteristike'
+                                    : i18n.aiIdentifyBtn),
                             style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
@@ -1385,21 +1564,52 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: _subTypeCtrl,
+                        onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           labelText: i18n.subTypeFieldLabel,
                           hintText: i18n.subTypeFieldHint,
                         ),
                       ),
                       const SizedBox(height: 12),
-                      TextField(
-                        controller: _customKnobsCtrl,
-                        onChanged: (_) => _aiDetectedControls = null,
-                        decoration: InputDecoration(
-                          labelText: i18n.knobsFieldLabel,
-                          helperText: i18n.knobsFieldHelper,
+                      if (_isUnpluggedInstrumentInForm)
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: RigColors.bgSurface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: RigColors.borderSubtle),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                LucideIcons.music,
+                                size: 18,
+                                color: RigColors.amberLight,
+                              ),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Akustični instrument bez elektronike — automatski se dodaju kontrole za Poziciju desne ruke (Otvor vs Kobilica), Tehniku okidanja i Dinamiku (0–10).',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: RigColors.textSecondary,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        TextField(
+                          controller: _customKnobsCtrl,
+                          onChanged: (_) => _aiDetectedControls = null,
+                          decoration: InputDecoration(
+                            labelText: i18n.knobsFieldLabel,
+                            helperText: i18n.knobsFieldHelper,
+                          ),
                         ),
-                      ),
-                      if (_category == GearCategory.guitar) ...[
+                      if (_isElectricGuitarInForm) ...[
                         const SizedBox(height: 10),
                         SwitchListTile.adaptive(
                           contentPadding: const EdgeInsets.symmetric(
