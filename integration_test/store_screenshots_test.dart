@@ -184,6 +184,28 @@ void main() {
         }
       }
 
+      // --- Slajd 7: Studijski štimer (Tuner) ---
+      // 4. tab u donjoj navigaciji
+      final navBar = find.byType(NavigationBar);
+      final navDestinations = find.descendant(
+        of: navBar,
+        matching: find.byType(NavigationDestination),
+      );
+      if (navDestinations.evaluate().length >= 4) {
+        await tester.tap(navDestinations.at(3));
+        await _settle(tester);
+        await _shot(tester, '$code/tuner');
+
+        // --- Slajd 8: Studijski metronom (Metronome) ---
+        // Prebaci na tab Metronoma u gornjem switcheru
+        final metronomeFinder = find.text(I18nService.instance.metronomeTitle);
+        if (metronomeFinder.evaluate().isNotEmpty) {
+          await tester.tap(metronomeFinder.first);
+          await _settle(tester);
+          await _shot(tester, '$code/metronome');
+        }
+      }
+
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 10));
     });

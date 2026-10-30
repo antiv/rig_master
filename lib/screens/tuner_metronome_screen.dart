@@ -199,7 +199,8 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
 
   @override
   void dispose() {
-    _stopMetronome();
+    _metronomeTimer?.cancel();
+    _metronomeTimer = null;
     _stopReferenceLoop();
     _audio.stopMicrophonePitchDetection();
     _audio.stopReferenceTone();
