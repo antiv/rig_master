@@ -7,6 +7,7 @@ import '../services/i18n_service.dart';
 import '../services/tone_engine_service.dart';
 import '../theme.dart';
 import '../widgets/gear_silhouette_icon.dart';
+import 'tuner_metronome_screen.dart';
 
 class GearGarageScreen extends StatelessWidget {
   const GearGarageScreen({
@@ -216,6 +217,21 @@ class GearGarageScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (item.category == GearCategory.guitar)
+                        IconButton(
+                          onPressed: () => TunerMetronomeScreen.open(
+                            context,
+                            initialTab: StudioToolTab.tuner,
+                            initialGear: item,
+                            userGear: userGear,
+                          ),
+                          tooltip: i18n.tunerTitle,
+                          icon: const Icon(
+                            LucideIcons.gauge,
+                            size: 16,
+                            color: RigColors.guitarCyan,
+                          ),
+                        ),
                       if (onUpdateGear != null)
                         IconButton(
                           onPressed: () => _openEditGearSheet(context, item),

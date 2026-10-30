@@ -388,7 +388,8 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
    - Za "Bina / Bend": postavi viši Master Volume (6.5–8.0) i `50W` ili `100W`, pojačaj srednje tonove (`Middle: 6.5–8.0`), blago spusti Gain za bolju definiciju i smanji Bass da se ne sudara sa basistom.
    - Za "Slušalice / Studio": postavi umeren Presence/Treble (4.5–5.5) da ne para uši na slušalicama i obogati prostornu sliku (Delay/Reverb).
 5. Kreiraj 3 sekcije pesme (npr. "Clean / Uvod", "Ritam / Riff", "Lead / Solo") prilagođene konkretnoj pesmi.
-6. $langRule
+6. Odredi tačan ili preporučeni tempo numere u BPM (`tempoBpm`, ceo broj između 40 i 240) i takt (`timeSignature`, npr. "4/4", "3/4", "6/8", "12/8"), kao i odgovarajući štim (`tuning`) za izabrani instrument.
+7. $langRule
 ''';
 
     final llmResult = await _callLlmStructured(
@@ -401,12 +402,30 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
     final sectionsRaw = parsed['sections'] as List<dynamic>? ?? const [];
     if (sectionsRaw.isEmpty) return null;
 
+    final parsedTitle = parsed['songTitle'] as String? ?? songQuery;
+    final parsedArtist = parsed['artist'] as String? ?? '';
+    final parsedGenre = parsed['genreOrVibe'] as String? ?? 'Rock';
+    final inferredTempo = SongRigPreset.inferTempoAndMeter(
+      songTitle: parsedTitle,
+      artist: parsedArtist,
+      genreOrVibe: parsedGenre,
+    );
+    final rawBpm = (parsed['tempoBpm'] as num?)?.round();
+    final tempoBpm = (rawBpm != null && rawBpm >= 35 && rawBpm <= 260)
+        ? rawBpm
+        : inferredTempo.bpm;
+    final rawMeter = (parsed['timeSignature'] as String?)?.trim() ?? '';
+    final timeSignature =
+        rawMeter.isNotEmpty ? rawMeter : inferredTempo.timeSignature;
+
     return SongRigPreset(
       id: 'preset_${DateTime.now().millisecondsSinceEpoch}',
-      songTitle: parsed['songTitle'] as String? ?? songQuery,
-      artist: parsed['artist'] as String? ?? '',
-      genreOrVibe: parsed['genreOrVibe'] as String? ?? 'Rock',
+      songTitle: parsedTitle,
+      artist: parsedArtist,
+      genreOrVibe: parsedGenre,
       tuning: parsed['tuning'] as String? ?? 'E Standard (EADGBE)',
+      tempoBpm: tempoBpm,
+      timeSignature: timeSignature,
       whyThisGear: parsed['whyThisGear'] as String? ?? '',
       gainStagingStrategy: parsed['gainStagingStrategy'] as String? ?? '',
       playingTips: parsed['playingTips'] as String? ?? '',
@@ -521,12 +540,32 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
       environment: environment,
     );
 
+    final inferredTempo = SongRigPreset.inferTempoAndMeter(
+      songTitle: profile.songTitle,
+      artist: profile.artist,
+      genreOrVibe: profile.genre,
+    );
+
+    final gCheck = '${chosenGuitar.name} ${chosenGuitar.subType}'.toLowerCase();
+    String effectiveTuning = profile.tuning;
+    if (gCheck.contains('ukulele')) {
+      effectiveTuning = 'GCEA Standard (Ukulele)';
+    } else if (gCheck.contains('5-string') || gCheck.contains('5 žica')) {
+      effectiveTuning = 'B Standard (BEADG - 5 žica)';
+    } else if (gCheck.contains('bas')) {
+      effectiveTuning = profile.tuning.toLowerCase().contains('drop d')
+          ? 'Drop D (DADG - Bas)'
+          : 'E Standard (EADG - Bas)';
+    }
+
     return SongRigPreset(
       id: 'preset_${DateTime.now().millisecondsSinceEpoch}',
       songTitle: profile.songTitle,
       artist: profile.artist,
       genreOrVibe: profile.genre,
-      tuning: profile.tuning,
+      tuning: effectiveTuning,
+      tempoBpm: inferredTempo.bpm,
+      timeSignature: inferredTempo.timeSignature,
       whyThisGear:
           'Iz tvoje kolekcije izabrana je gitara ${chosenGuitar.fullName} (${chosenGuitar.subType}) u kombinaciji sa pojačalom ${chosenAmp.fullName} $pedalNames. ${profile.whyReason}',
       gainStagingStrategy: gainStagingStrategy,
@@ -1949,6 +1988,8 @@ const Map<String, dynamic> _geminiResponseSchema = {
     'artist': {'type': 'STRING'},
     'genreOrVibe': {'type': 'STRING'},
     'tuning': {'type': 'STRING'},
+    'tempoBpm': {'type': 'INTEGER'},
+    'timeSignature': {'type': 'STRING'},
     'whyThisGear': {'type': 'STRING'},
     'gainStagingStrategy': {'type': 'STRING'},
     'playingTips': {'type': 'STRING'},

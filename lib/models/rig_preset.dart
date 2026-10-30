@@ -213,6 +213,8 @@ class SongRigPreset {
     required this.signalChain,
     required this.sections,
     required this.createdAt,
+    this.tempoBpm = 120,
+    this.timeSignature = '4/4',
     this.playingEnvironment = PlayingEnvironment.bedroom,
     this.gainStagingStrategy = '',
     this.isAiGenerated = true,
@@ -230,15 +232,89 @@ class SongRigPreset {
   final List<String> signalChain;
   final List<SongSectionPreset> sections;
   final DateTime createdAt;
+
+  /// Preporučeni tempo numere u udarcima u minuti (BPM, 30–260).
+  final int tempoBpm;
+
+  /// Takt numere (npr. "4/4", "3/4", "6/8", "12/8").
+  final String timeSignature;
   final PlayingEnvironment playingEnvironment;
   final String gainStagingStrategy;
   final bool isAiGenerated;
   final String aiProvider;
   final bool isFavorite;
 
+  /// Deterministički određuje autentični tempo (BPM) i takt za poznate pesme ili žanrove.
+  static ({int bpm, String timeSignature}) inferTempoAndMeter({
+    required String songTitle,
+    String artist = '',
+    String genreOrVibe = '',
+  }) {
+    final q = '$songTitle $artist $genreOrVibe'.toLowerCase();
+
+    if (q.contains('comfortably numb')) return (bpm: 63, timeSignature: '4/4');
+    if (q.contains('shine on')) return (bpm: 68, timeSignature: '6/8');
+    if (q.contains('nothing else matters')) return (bpm: 69, timeSignature: '6/8');
+    if (q.contains('master of puppets') || q.contains('puppets')) {
+      return (bpm: 212, timeSignature: '4/4');
+    }
+    if (q.contains('enter sandman') || q.contains('sandman')) {
+      return (bpm: 123, timeSignature: '4/4');
+    }
+    if (q.contains('sad but true')) return (bpm: 89, timeSignature: '4/4');
+    if (q.contains('sultans of swing') || q.contains('sultans')) {
+      return (bpm: 148, timeSignature: '4/4');
+    }
+    if (q.contains('teen spirit')) return (bpm: 117, timeSignature: '4/4');
+    if (q.contains('come as you are')) return (bpm: 120, timeSignature: '4/4');
+    if (q.contains('back in black')) return (bpm: 94, timeSignature: '4/4');
+    if (q.contains('highway to hell')) return (bpm: 116, timeSignature: '4/4');
+    if (q.contains('thunderstruck')) return (bpm: 134, timeSignature: '4/4');
+    if (q.contains('little wing')) return (bpm: 70, timeSignature: '4/4');
+    if (q.contains('voodoo child')) return (bpm: 88, timeSignature: '4/4');
+    if (q.contains('slow dancing')) return (bpm: 67, timeSignature: '6/8');
+    if (q.contains('gravity')) return (bpm: 62, timeSignature: '6/8');
+    if (q.contains('sweet child')) return (bpm: 125, timeSignature: '4/4');
+    if (q.contains('welcome to the jungle')) return (bpm: 123, timeSignature: '4/4');
+    if (q.contains('paradise city')) return (bpm: 100, timeSignature: '4/4');
+    if (q.contains('wonderwall')) return (bpm: 87, timeSignature: '4/4');
+    if (q.contains('tears in heaven')) return (bpm: 79, timeSignature: '4/4');
+    if (q.contains('riptide')) return (bpm: 102, timeSignature: '4/4');
+    if (q.contains('californication')) return (bpm: 96, timeSignature: '4/4');
+    if (q.contains('under the bridge')) return (bpm: 84, timeSignature: '4/4');
+    if (q.contains('snow')) return (bpm: 105, timeSignature: '4/4');
+    if (q.contains('smoke on the water')) return (bpm: 114, timeSignature: '4/4');
+    if (q.contains('paranoid')) return (bpm: 163, timeSignature: '4/4');
+    if (q.contains('iron man')) return (bpm: 76, timeSignature: '4/4');
+    if (q.contains('hotel california')) return (bpm: 75, timeSignature: '4/4');
+    if (q.contains('stairway to heaven')) return (bpm: 82, timeSignature: '4/4');
+    if (q.contains('kashmir')) return (bpm: 80, timeSignature: '4/4');
+    if (q.contains('romance') || q.contains('anonimo') || q.contains('valcer') || q.contains('waltz')) {
+      return (bpm: 84, timeSignature: '3/4');
+    }
+    if (q.contains('asturias')) return (bpm: 136, timeSignature: '3/4');
+    if (q.contains('thrash') || q.contains('speed metal')) {
+      return (bpm: 168, timeSignature: '4/4');
+    }
+    if (q.contains('metal')) return (bpm: 132, timeSignature: '4/4');
+    if (q.contains('blues') || q.contains('ballad') || q.contains('balada') || q.contains('ambient')) {
+      return (bpm: 78, timeSignature: '4/4');
+    }
+    if (q.contains('funk') || q.contains('groove')) {
+      return (bpm: 108, timeSignature: '4/4');
+    }
+    if (q.contains('punk') || q.contains('grunge')) {
+      return (bpm: 138, timeSignature: '4/4');
+    }
+
+    return (bpm: 118, timeSignature: '4/4');
+  }
+
   SongRigPreset copyWith({
     bool? isFavorite,
     PlayingEnvironment? playingEnvironment,
+    int? tempoBpm,
+    String? timeSignature,
   }) {
     return SongRigPreset(
       id: id,
@@ -251,6 +327,8 @@ class SongRigPreset {
       signalChain: signalChain,
       sections: sections,
       createdAt: createdAt,
+      tempoBpm: tempoBpm ?? this.tempoBpm,
+      timeSignature: timeSignature ?? this.timeSignature,
       playingEnvironment: playingEnvironment ?? this.playingEnvironment,
       gainStagingStrategy: gainStagingStrategy,
       isAiGenerated: isAiGenerated,
@@ -265,6 +343,8 @@ class SongRigPreset {
         'artist': artist,
         'genreOrVibe': genreOrVibe,
         'tuning': tuning,
+        'tempoBpm': tempoBpm,
+        'timeSignature': timeSignature,
         'whyThisGear': whyThisGear,
         'playingTips': playingTips,
         'signalChain': signalChain,
@@ -279,12 +359,29 @@ class SongRigPreset {
 
   factory SongRigPreset.fromJson(Map<String, dynamic> json) {
     final isAi = json['isAiGenerated'] as bool? ?? true;
+    final title = json['songTitle'] as String? ?? '';
+    final artist = json['artist'] as String? ?? '';
+    final genre = json['genreOrVibe'] as String? ?? '';
+    final inferred = inferTempoAndMeter(
+      songTitle: title,
+      artist: artist,
+      genreOrVibe: genre,
+    );
+    final rawBpm = (json['tempoBpm'] as num?)?.round();
+    final bpm = (rawBpm != null && rawBpm >= 30 && rawBpm <= 260)
+        ? rawBpm
+        : inferred.bpm;
+    final rawMeter = (json['timeSignature'] as String?)?.trim() ?? '';
+    final meter = rawMeter.isNotEmpty ? rawMeter : inferred.timeSignature;
+
     return SongRigPreset(
       id: json['id'] as String? ?? '',
-      songTitle: json['songTitle'] as String? ?? '',
-      artist: json['artist'] as String? ?? '',
-      genreOrVibe: json['genreOrVibe'] as String? ?? '',
+      songTitle: title,
+      artist: artist,
+      genreOrVibe: genre,
       tuning: json['tuning'] as String? ?? 'E Standard (EADGBE)',
+      tempoBpm: bpm,
+      timeSignature: meter,
       whyThisGear: json['whyThisGear'] as String? ?? '',
       playingTips: json['playingTips'] as String? ?? '',
       signalChain: (json['signalChain'] as List<dynamic>?)

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
 import '../services/i18n_service.dart';
 import '../theme.dart';
 import '../widgets/gear_setup_card.dart';
+import 'tuner_metronome_screen.dart';
 
 class PresetDetailScreen extends StatefulWidget {
   const PresetDetailScreen({
@@ -12,11 +14,15 @@ class PresetDetailScreen extends StatefulWidget {
     required this.preset,
     required this.isSaved,
     required this.onToggleSave,
+    this.userGear = const [],
+    this.savedPresets = const [],
   });
 
   final SongRigPreset preset;
   final bool isSaved;
   final VoidCallback onToggleSave;
+  final List<GearItem> userGear;
+  final List<SongRigPreset> savedPresets;
 
   @override
   State<PresetDetailScreen> createState() => _PresetDetailScreenState();
@@ -280,8 +286,122 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
               ),
               _buildMetaPill(
                 context,
+                LucideIcons.timer,
+                'Tempo: ${preset.tempoBpm} BPM (${preset.timeSignature})',
+              ),
+              _buildMetaPill(
+                context,
                 LucideIcons.volume2,
                 '${i18n.modeLabel}: ${preset.playingEnvironment.shortLabelSr}',
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // Brzi pristup Štimeru za izabrani instrument i Metronomu podešenom za numeru
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => TunerMetronomeScreen.open(
+                    context,
+                    initialTab: StudioToolTab.tuner,
+                    songPreset: preset,
+                    userGear: widget.userGear,
+                    savedPresets: widget.savedPresets,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: RigColors.guitarCyan,
+                    backgroundColor: RigColors.guitarCyan.withValues(alpha: 0.1),
+                    side: BorderSide(
+                      color: RigColors.guitarCyan.withValues(alpha: 0.55),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(LucideIcons.gauge, size: 16),
+                  label: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        i18n.tuneForSongBtn,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        preset.tuning,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: RigColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => TunerMetronomeScreen.open(
+                    context,
+                    initialTab: StudioToolTab.metronome,
+                    songPreset: preset,
+                    userGear: widget.userGear,
+                    savedPresets: widget.savedPresets,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: RigColors.amberLight,
+                    backgroundColor: RigColors.amber.withValues(alpha: 0.1),
+                    side: BorderSide(
+                      color: RigColors.amber.withValues(alpha: 0.55),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(LucideIcons.timer, size: 16),
+                  label: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        i18n.metronomeForSongBtn,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        '${preset.tempoBpm} BPM • ${preset.timeSignature}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: RigColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

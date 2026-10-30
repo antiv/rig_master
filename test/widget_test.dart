@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rig_master/constants/gear_catalog.dart';
 import 'package:rig_master/models/gear_item.dart';
 import 'package:rig_master/models/rig_preset.dart';
+import 'package:rig_master/models/tuning_preset.dart';
 import 'package:rig_master/services/i18n_service.dart';
 import 'package:rig_master/services/storage_service.dart';
 import 'package:rig_master/services/tone_engine_service.dart';
@@ -330,6 +331,55 @@ void main() {
         customClassical.controls.any((c) => c.id == 'pickup' || c.id == 'coil_split'),
         isFalse,
       );
+    });
+
+    test('Štimer i Metronom: SongRigPreset određuje tačan tempo/takt, a štimer bira pravi štim prema pesmi i instrumentu', () {
+      // 1. Provera tempa i takta na generisanoj pesmi
+      final floyd = engine.buildAlgorithmicPreset(
+        songQuery: 'Pink Floyd - Comfortably Numb',
+        guitars: guitars,
+        amps: amps,
+        pedals: pedals,
+      );
+      expect(floyd.tempoBpm, 63);
+      expect(floyd.timeSignature, '4/4');
+
+      final mayer = engine.buildAlgorithmicPreset(
+        songQuery: 'John Mayer - Slow Dancing in a Burning Room',
+        guitars: guitars,
+        amps: amps,
+        pedals: pedals,
+      );
+      expect(mayer.tempoBpm, 67);
+      expect(mayer.timeSignature, '6/8');
+
+      // 2. Provera automatskog izbora štima i tipa instrumenta (gitara, bas, ukulele)
+      final dropDTuning = resolveTuningPreset(songTuning: 'Drop D (DADGBE)');
+      expect(dropDTuning.id, 'gtr_drop_d');
+      expect(dropDTuning.strings.first.note, 'D');
+      expect(dropDTuning.strings.first.frequency440, closeTo(73.42, 0.05));
+
+      final bass = kBuiltInGearCatalog.firstWhere(
+        (g) => g.id == 'gtr_fender_precision_bass',
+      );
+      final bassTuning = resolveTuningPreset(gear: bass, songTuning: 'E Standard');
+      expect(bassTuning.instrumentType, TunerInstrumentType.bass4);
+      expect(bassTuning.id, 'bass_4_standard');
+      expect(bassTuning.strings.length, 4);
+
+      final uke = kBuiltInGearCatalog.firstWhere(
+        (g) => g.id.contains('ukulele'),
+      );
+      final ukeTuning = resolveTuningPreset(gear: uke);
+      expect(ukeTuning.instrumentType, TunerInstrumentType.ukulele);
+      expect(ukeTuning.id, 'uke_standard_gcea');
+
+      // 3. Hromatska i string detekcija frekvencije (A4 = 440 Hz -> 0 cents)
+      final a4Match = analyzeChromaticPitch(440.0);
+      expect(a4Match.noteName, 'A');
+      expect(a4Match.octave, 4);
+      expect(a4Match.cents.abs(), lessThan(0.1));
+      expect(a4Match.isInTune, isTrue);
     });
   });
 }

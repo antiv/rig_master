@@ -1413,4 +1413,201 @@ class I18nService {
         return '100% privatno: Sva oprema i sačuvani tonovi ostaju isključivo na tvom uređaju. Nema registracije niti prikupljanja podataka.';
     }
   }
+
+  // --- ŠTIMER & METRONOM (TUNER & METRONOME) ---
+
+  String get tabTools {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Tuner & BPM';
+      case AppLanguage.de:
+        return 'Tuner & BPM';
+      case AppLanguage.fr:
+        return 'Accordeur';
+      case AppLanguage.es:
+        return 'Afinador';
+      case AppLanguage.sr:
+        return 'Štimer & BPM';
+    }
+  }
+
+  String get tunerTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Tuner';
+      case AppLanguage.de:
+        return 'Stimmgerät';
+      case AppLanguage.fr:
+        return 'Accordeur';
+      case AppLanguage.es:
+        return 'Afinador';
+      case AppLanguage.sr:
+        return 'Štimer';
+    }
+  }
+
+  String get metronomeTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Metronome';
+      case AppLanguage.de:
+        return 'Metronom';
+      case AppLanguage.fr:
+        return 'Métronome';
+      case AppLanguage.es:
+        return 'Metrónomo';
+      case AppLanguage.sr:
+        return 'Metronom';
+    }
+  }
+
+  String get tuneForSongBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Tuner for Instrument';
+      case AppLanguage.de:
+        return 'Instrument stimmen';
+      case AppLanguage.fr:
+        return 'Accorder l\'instrument';
+      case AppLanguage.es:
+        return 'Afinar instrumento';
+      case AppLanguage.sr:
+        return 'Štimer za instrument';
+    }
+  }
+
+  String get metronomeForSongBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Song Metronome';
+      case AppLanguage.de:
+        return 'Song-Metronom';
+      case AppLanguage.fr:
+        return 'Métronome du morceau';
+      case AppLanguage.es:
+        return 'Metrónomo del tema';
+      case AppLanguage.sr:
+        return 'Metronom za numeru';
+    }
+  }
+
+  String get tapTempoLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'TAP TEMPO';
+      case AppLanguage.de:
+        return 'TAP TEMPO';
+      case AppLanguage.fr:
+        return 'TAP TEMPO';
+      case AppLanguage.es:
+        return 'TAP TEMPO';
+      case AppLanguage.sr:
+        return 'TAP TEMPO';
+    }
+  }
+
+  String get startMetronomeLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'START METRONOME';
+      case AppLanguage.de:
+        return 'METRONOM STARTEN';
+      case AppLanguage.fr:
+        return 'DÉMARRER MÉTRONOME';
+      case AppLanguage.es:
+        return 'INICIAR METRÓNOMO';
+      case AppLanguage.sr:
+        return 'POKRENI METRONOM';
+    }
+  }
+
+  String get stopMetronomeLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'STOP METRONOME';
+      case AppLanguage.de:
+        return 'METRONOM STOPPEN';
+      case AppLanguage.fr:
+        return 'ARRÊTER MÉTRONOME';
+      case AppLanguage.es:
+        return 'DETENER METRÓNOMO';
+      case AppLanguage.sr:
+        return 'ZAUSTAVI METRONOM';
+    }
+  }
+
+  String get micAutoTunerLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Mic Auto-Tuner';
+      case AppLanguage.de:
+        return 'Mikrofon-Tuner';
+      case AppLanguage.fr:
+        return 'Micro Auto';
+      case AppLanguage.es:
+        return 'Micrófono Auto';
+      case AppLanguage.sr:
+        return 'Mikrofon (Auto)';
+    }
+  }
+
+  String get earReferenceTunerLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Reference Tone (By Ear)';
+      case AppLanguage.de:
+        return 'Referenzton (Gehör)';
+      case AppLanguage.fr:
+        return 'Ton de référence';
+      case AppLanguage.es:
+        return 'Tono de referencia';
+      case AppLanguage.sr:
+        return 'Referentni ton (Na uvo)';
+    }
+  }
+
+  String get inTuneLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'IN TUNE';
+      case AppLanguage.de:
+        return 'GESTIMMT';
+      case AppLanguage.fr:
+        return 'ACCORDÉ';
+      case AppLanguage.es:
+        return 'AFINADO';
+      case AppLanguage.sr:
+        return 'TAČAN ŠTIM';
+    }
+  }
+
+  String get flatTightenLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'TOO LOW (♭) — Tighten string';
+      case AppLanguage.de:
+        return 'ZU TIEF (♭) — Saite spannen';
+      case AppLanguage.fr:
+        return 'TROP BAS (♭) — Tendre la corde';
+      case AppLanguage.es:
+        return 'MUY BAJO (♭) — Tensar cuerda';
+      case AppLanguage.sr:
+        return 'PRENISKO (♭) — Zategni žicu';
+    }
+  }
+
+  String get sharpLoosenLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'TOO HIGH (♯) — Loosen string';
+      case AppLanguage.de:
+        return 'ZU HOCH (♯) — Saite lockern';
+      case AppLanguage.fr:
+        return 'TROP HAUT (♯) — Détendre la corde';
+      case AppLanguage.es:
+        return 'MUY ALTO (♯) — Aflojar cuerda';
+      case AppLanguage.sr:
+        return 'PREVISOKO (♯) — Popusti žicu';
+    }
+  }
 }

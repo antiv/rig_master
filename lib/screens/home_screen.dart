@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/about_help_sheet.dart';
 import 'gear_garage_screen.dart';
 import 'preset_detail_screen.dart';
+import 'tuner_metronome_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -156,6 +157,8 @@ class _HomeScreenState extends State<HomeScreen> {
           preset: preset,
           isSaved: _isPresetSaved(preset.id),
           onToggleSave: () => _toggleSavePreset(preset),
+          userGear: _userGear,
+          savedPresets: _savedPresets,
         ),
       ),
     );
@@ -378,6 +381,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   onUpdateGear: _updateGear,
                 ),
                 _buildSavedPresetsTab(),
+                TunerMetronomeScreen(
+                  userGear: _userGear,
+                  savedPresets: _savedPresets,
+                  embeddedInTab: true,
+                ),
               ],
             ),
       bottomNavigationBar: NavigationBar(
@@ -409,6 +417,10 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const Icon(LucideIcons.bookmark),
             ),
             label: i18n.tabSaved,
+          ),
+          NavigationDestination(
+            icon: const Icon(LucideIcons.gauge),
+            label: i18n.tabTools,
           ),
         ],
       ),
@@ -905,6 +917,97 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => TunerMetronomeScreen.open(
+                        context,
+                        initialTab: StudioToolTab.tuner,
+                        songPreset: preset,
+                        userGear: _userGear,
+                        savedPresets: _savedPresets,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: RigColors.guitarCyan.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: RigColors.guitarCyan.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.gauge,
+                              size: 12,
+                              color: RigColors.guitarCyan,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${i18n.tunerTitle} • ${preset.tuning}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: RigColors.guitarCyan,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => TunerMetronomeScreen.open(
+                        context,
+                        initialTab: StudioToolTab.metronome,
+                        songPreset: preset,
+                        userGear: _userGear,
+                        savedPresets: _savedPresets,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: RigColors.amber.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: RigColors.amber.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.timer,
+                              size: 12,
+                              color: RigColors.amberLight,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${i18n.metronomeTitle} • ${preset.tempoBpm} BPM (${preset.timeSignature})',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: RigColors.amberLight,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
             trailing: IconButton(
