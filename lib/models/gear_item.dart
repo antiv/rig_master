@@ -1,7 +1,52 @@
+import '../services/i18n_service.dart';
+
 enum GearCategory {
   guitar,
   amp,
   pedal;
+
+  String label(AppLanguage lang) {
+    switch (lang) {
+      case AppLanguage.en:
+        switch (this) {
+          case GearCategory.guitar:
+            return 'Guitar';
+          case GearCategory.amp:
+            return 'Amplifier';
+          case GearCategory.pedal:
+            return 'Pedal';
+        }
+      case AppLanguage.de:
+        switch (this) {
+          case GearCategory.guitar:
+            return 'Gitarre';
+          case GearCategory.amp:
+            return 'Verstärker';
+          case GearCategory.pedal:
+            return 'Pedal';
+        }
+      case AppLanguage.fr:
+        switch (this) {
+          case GearCategory.guitar:
+            return 'Guitare';
+          case GearCategory.amp:
+            return 'Amplificateur';
+          case GearCategory.pedal:
+            return 'Pédale';
+        }
+      case AppLanguage.es:
+        switch (this) {
+          case GearCategory.guitar:
+            return 'Guitarra';
+          case GearCategory.amp:
+            return 'Amplificador';
+          case GearCategory.pedal:
+            return 'Pedal';
+        }
+      case AppLanguage.sr:
+        return labelSr;
+    }
+  }
 
   String get labelSr {
     switch (this) {

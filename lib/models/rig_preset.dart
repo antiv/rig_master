@@ -1,3 +1,4 @@
+import '../services/i18n_service.dart';
 import 'gear_item.dart';
 
 enum SignalPlacement {
@@ -5,6 +6,57 @@ enum SignalPlacement {
   frontOfAmp,
   amp,
   fxLoop;
+
+  String label(AppLanguage lang) {
+    switch (lang) {
+      case AppLanguage.en:
+        switch (this) {
+          case SignalPlacement.guitar:
+            return 'Guitar';
+          case SignalPlacement.frontOfAmp:
+            return 'Front of Amp (Input)';
+          case SignalPlacement.amp:
+            return 'Amplifier';
+          case SignalPlacement.fxLoop:
+            return 'FX Loop';
+        }
+      case AppLanguage.de:
+        switch (this) {
+          case SignalPlacement.guitar:
+            return 'Gitarre';
+          case SignalPlacement.frontOfAmp:
+            return 'Vor dem Amp (Input)';
+          case SignalPlacement.amp:
+            return 'Verstärker';
+          case SignalPlacement.fxLoop:
+            return 'FX-Loop';
+        }
+      case AppLanguage.fr:
+        switch (this) {
+          case SignalPlacement.guitar:
+            return 'Guitare';
+          case SignalPlacement.frontOfAmp:
+            return 'Façade ampli (Input)';
+          case SignalPlacement.amp:
+            return 'Amplificateur';
+          case SignalPlacement.fxLoop:
+            return 'Boucle d\'effets';
+        }
+      case AppLanguage.es:
+        switch (this) {
+          case SignalPlacement.guitar:
+            return 'Guitarra';
+          case SignalPlacement.frontOfAmp:
+            return 'Frente al ampli (Input)';
+          case SignalPlacement.amp:
+            return 'Amplificador';
+          case SignalPlacement.fxLoop:
+            return 'Bucle de efectos';
+        }
+      case AppLanguage.sr:
+        return labelSr;
+    }
+  }
 
   String get labelSr {
     switch (this) {
@@ -25,6 +77,49 @@ enum PlayingEnvironment {
   bedroom,
   stageBand,
   studioHeadphones;
+
+  String shortLabel(AppLanguage lang) {
+    switch (lang) {
+      case AppLanguage.en:
+        switch (this) {
+          case PlayingEnvironment.bedroom:
+            return 'Bedroom (Quiet)';
+          case PlayingEnvironment.stageBand:
+            return 'Stage / Band (Loud)';
+          case PlayingEnvironment.studioHeadphones:
+            return 'Studio Headphones';
+        }
+      case AppLanguage.de:
+        switch (this) {
+          case PlayingEnvironment.bedroom:
+            return 'Schlafzimmer (Leise)';
+          case PlayingEnvironment.stageBand:
+            return 'Bühne / Band (Laut)';
+          case PlayingEnvironment.studioHeadphones:
+            return 'Kopfhörer / Studio';
+        }
+      case AppLanguage.fr:
+        switch (this) {
+          case PlayingEnvironment.bedroom:
+            return 'Chambre (Calme)';
+          case PlayingEnvironment.stageBand:
+            return 'Scène / Groupe (Fort)';
+          case PlayingEnvironment.studioHeadphones:
+            return 'Casque / Studio';
+        }
+      case AppLanguage.es:
+        switch (this) {
+          case PlayingEnvironment.bedroom:
+            return 'Habitación (Silencioso)';
+          case PlayingEnvironment.stageBand:
+            return 'Escenario / Banda';
+          case PlayingEnvironment.studioHeadphones:
+            return 'Auriculares / Estudio';
+        }
+      case AppLanguage.sr:
+        return shortLabelSr;
+    }
+  }
 
   String get shortLabelSr {
     switch (this) {

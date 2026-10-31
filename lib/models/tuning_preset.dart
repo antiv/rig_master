@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../services/i18n_service.dart';
 import 'gear_item.dart';
 
 /// Kategorija žičanog instrumenta za štimer.
@@ -8,6 +9,57 @@ enum TunerInstrumentType {
   bass4,
   bass5,
   ukulele;
+
+  String label(AppLanguage lang) {
+    switch (lang) {
+      case AppLanguage.en:
+        switch (this) {
+          case TunerInstrumentType.guitar6:
+            return 'Guitar (6 strings)';
+          case TunerInstrumentType.bass4:
+            return 'Bass guitar (4 strings)';
+          case TunerInstrumentType.bass5:
+            return 'Bass guitar (5 strings)';
+          case TunerInstrumentType.ukulele:
+            return 'Ukulele (4 strings)';
+        }
+      case AppLanguage.de:
+        switch (this) {
+          case TunerInstrumentType.guitar6:
+            return 'Gitarre (6 Saiten)';
+          case TunerInstrumentType.bass4:
+            return 'Bassgitarre (4 Saiten)';
+          case TunerInstrumentType.bass5:
+            return 'Bassgitarre (5 Saiten)';
+          case TunerInstrumentType.ukulele:
+            return 'Ukulele (4 Saiten)';
+        }
+      case AppLanguage.fr:
+        switch (this) {
+          case TunerInstrumentType.guitar6:
+            return 'Guitare (6 cordes)';
+          case TunerInstrumentType.bass4:
+            return 'Basse (4 cordes)';
+          case TunerInstrumentType.bass5:
+            return 'Basse (5 cordes)';
+          case TunerInstrumentType.ukulele:
+            return 'Ukulélé (4 cordes)';
+        }
+      case AppLanguage.es:
+        switch (this) {
+          case TunerInstrumentType.guitar6:
+            return 'Guitarra (6 cuerdas)';
+          case TunerInstrumentType.bass4:
+            return 'Bajo (4 cuerdas)';
+          case TunerInstrumentType.bass5:
+            return 'Bajo (5 cuerdas)';
+          case TunerInstrumentType.ukulele:
+            return 'Ukelele (4 cuerdas)';
+        }
+      case AppLanguage.sr:
+        return labelSr;
+    }
+  }
 
   String get labelSr {
     switch (this) {
@@ -95,6 +147,44 @@ class TuningPreset {
   final String descriptionSr;
 
   String get notesSummary => strings.map((s) => s.note).join(' ');
+
+  String description(AppLanguage lang) {
+    if (lang == AppLanguage.sr) return descriptionSr;
+    switch (id) {
+      case 'gtr_e_standard':
+        return 'Standard tuning for electric, acoustic, and classical guitar.';
+      case 'gtr_drop_d':
+        return '6th string tuned down one whole step to D2 (Rock, Grunge, Metal).';
+      case 'gtr_eb_standard':
+        return 'All strings tuned down a half step (Hendrix, SRV, Guns N\' Roses).';
+      case 'gtr_d_standard':
+        return 'All strings tuned down a full step (Sad But True, Ghost).';
+      case 'gtr_drop_c':
+        return 'Drop D down a full step (C G C F A D) for heavy modern metal.';
+      case 'gtr_open_g':
+        return 'Open G chord tuning for slide blues and Rolling Stones riffs.';
+      case 'gtr_open_d':
+        return 'Open D chord tuning for acoustic fingerstyle and slide guitar.';
+      case 'gtr_dadgad':
+        return 'Iconic Celtic modal tuning (Led Zeppelin - Kashmir).';
+      case 'bass_e_standard':
+        return 'Standard tuning for 4-string bass guitar.';
+      case 'bass_drop_d':
+        return '4th string on bass tuned down to D1 (36.71 Hz).';
+      case 'bass_eb_standard':
+        return 'Bass guitar tuned down a half step.';
+      case 'bass_5_b_standard':
+        return 'Standard tuning for 5-string bass guitar with low B0 string.';
+      case 'uke_c_standard':
+        return 'Standard G4-C4-E4-A4 tuning for Soprano, Concert, and Tenor ukulele.';
+      case 'uke_low_g':
+        return 'Ukulele tuning with low 4th string G3 for wider melodic range.';
+      case 'uke_baritone_d':
+        return 'Baritone ukulele tuning (same as top 4 guitar strings).';
+      default:
+        return descriptionSr;
+    }
+  }
 }
 
 /// Rezultat poređenja izmerene frekvencije sa ciljanim tonom.

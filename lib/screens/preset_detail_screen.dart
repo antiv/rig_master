@@ -96,9 +96,9 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
 
           // 3. Tabovi za delove pesme (Clean/Uvod, Ritam, Solo...)
           if (sections.isNotEmpty) ...[
-            const Text(
-              'DELOVI PESME (SECTIONS)',
-              style: TextStyle(
+            Text(
+              I18nService.instance.songSectionsTitle,
+              style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
                 color: RigColors.textMuted,
@@ -263,7 +263,7 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
                       ? preset.aiProvider
                       : (preset.isAiGenerated
                           ? 'AI + Rig Match'
-                          : 'Lokalni Algoritam'),
+                          : (i18n.language == AppLanguage.sr ? 'Lokalni Algoritam' : 'Tone Engine')),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -292,7 +292,7 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
               _buildMetaPill(
                 context,
                 LucideIcons.volume2,
-                '${i18n.modeLabel}: ${preset.playingEnvironment.shortLabelSr}',
+                '${i18n.modeLabel}: ${preset.playingEnvironment.shortLabel(i18n.language)}',
               ),
             ],
           ),

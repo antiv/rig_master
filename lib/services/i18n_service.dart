@@ -480,6 +480,21 @@ class I18nService {
     }
   }
 
+  String get songSectionsTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'SONG SECTIONS';
+      case AppLanguage.de:
+        return 'SONG-ABSCHNITTE';
+      case AppLanguage.fr:
+        return 'SECTIONS DU MORCEAU';
+      case AppLanguage.es:
+        return 'SECCIONES DE LA CANCIÓN';
+      case AppLanguage.sr:
+        return 'DELOVI PESME (SECTIONS)';
+    }
+  }
+
   // Gear Garage Screen
   String get myGarageTitle {
     switch (language) {
@@ -1608,6 +1623,291 @@ class I18nService {
         return 'MUY ALTO (♯) — Aflojar cuerda';
       case AppLanguage.sr:
         return 'PREVISOKO (♯) — Popusti žicu';
+    }
+  }
+
+  String get instrumentFromGarage {
+    switch (language) {
+      case AppLanguage.en:
+        return 'INSTRUMENT FROM YOUR GARAGE';
+      case AppLanguage.de:
+        return 'INSTRUMENT AUS DEINER GARAGE';
+      case AppLanguage.fr:
+        return 'INSTRUMENT DE VOTRE GARAGE';
+      case AppLanguage.es:
+        return 'INSTRUMENTO DE TU GARAJE';
+      case AppLanguage.sr:
+        return 'INSTRUMENT IZ TVOJE GARAŽE';
+    }
+  }
+
+  String get instrumentTypeAndTuning {
+    switch (language) {
+      case AppLanguage.en:
+        return 'INSTRUMENT TYPE & TUNING';
+      case AppLanguage.de:
+        return 'INSTRUMENTENTYP & STIMMUNG';
+      case AppLanguage.fr:
+        return 'TYPE D\'INSTRUMENT & ACCORDAGE';
+      case AppLanguage.es:
+        return 'TIPO DE INSTRUMENTO Y AFINACIÓN';
+      case AppLanguage.sr:
+        return 'VRSTA INSTRUMENTA I ŠTIM';
+    }
+  }
+
+  String get metronomeSoundAndHaptics {
+    switch (language) {
+      case AppLanguage.en:
+        return 'METRONOME SOUND & HAPTICS';
+      case AppLanguage.de:
+        return 'METRONOM SOUND & HAPTIK';
+      case AppLanguage.fr:
+        return 'SON DU MÉTRONOME & HAPTIQUE';
+      case AppLanguage.es:
+        return 'SONIDO DEL METRÓNOMO Y HÁPTICA';
+      case AppLanguage.sr:
+        return 'ZVUK METRONOMA I VIBRACIJA';
+    }
+  }
+
+  String get quickTempoSuggestions {
+    switch (language) {
+      case AppLanguage.en:
+        return 'QUICK TEMPO SUGGESTIONS';
+      case AppLanguage.de:
+        return 'SCHNELLE TEMPO-VORSCHLÄGE';
+      case AppLanguage.fr:
+        return 'SUGGESTIONS DE TEMPO RAPIDE';
+      case AppLanguage.es:
+        return 'SUGERENCIAS DE TEMPO RÁPIDO';
+      case AppLanguage.sr:
+        return 'BRZI TEMPO PO PESMAMA';
+    }
+  }
+
+  String get tunedForSong {
+    switch (language) {
+      case AppLanguage.en:
+        return 'TUNED FOR SONG';
+      case AppLanguage.de:
+        return 'FÜR SONG EINGESTELLT';
+      case AppLanguage.fr:
+        return 'ACCORDÉ POUR LE MORCEAU';
+      case AppLanguage.es:
+        return 'AJUSTADO PARA LA CANCIÓN';
+      case AppLanguage.sr:
+        return 'PODEŠENO PREMA NUMERI';
+    }
+  }
+
+  String get speedTrainerLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Speed Trainer:';
+      case AppLanguage.de:
+        return 'Geschwindigkeitstraining:';
+      case AppLanguage.fr:
+        return 'Entraînement de vitesse :';
+      case AppLanguage.es:
+        return 'Entrenador de velocidad:';
+      case AppLanguage.sr:
+        return 'Vežba brzine:';
+    }
+  }
+
+  String get hapticPulseLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Haptic pulse (vibrate on beat)';
+      case AppLanguage.de:
+        return 'Haptischer Impuls (Vibration auf Taktschlag)';
+      case AppLanguage.fr:
+        return 'Pulsation haptique (vibration au tempo)';
+      case AppLanguage.es:
+        return 'Pulso háptico (vibración en el tiempo)';
+      case AppLanguage.sr:
+        return 'Haptički puls (vibracija na udarac)';
+    }
+  }
+
+  String targetStringNoteFreq(int stringNum, String fullNote, String freq) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Target (String $stringNum $fullNote): $freq Hz';
+      case AppLanguage.de:
+        return 'Ziel ($stringNum. Saite $fullNote): $freq Hz';
+      case AppLanguage.fr:
+        return 'Cible (Corde $stringNum $fullNote) : $freq Hz';
+      case AppLanguage.es:
+        return 'Objetivo (Cuerda $stringNum $fullNote): $freq Hz';
+      case AppLanguage.sr:
+        return 'Cilj ($stringNum. žica $fullNote): $freq Hz';
+    }
+  }
+
+  String playStringNote(int stringNum, String fullNote) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Play String $stringNum ($fullNote)';
+      case AppLanguage.de:
+        return '$stringNum. Saite spielen ($fullNote)';
+      case AppLanguage.fr:
+        return 'Jouer corde $stringNum ($fullNote)';
+      case AppLanguage.es:
+        return 'Tocar cuerda $stringNum ($fullNote)';
+      case AppLanguage.sr:
+        return 'Odsviraj $stringNum. žicu ($fullNote)';
+    }
+  }
+
+  String get pluckStringHint {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Pluck a string — microphone listening...';
+      case AppLanguage.de:
+        return 'Saite anschlagen — Mikrofon lauscht...';
+      case AppLanguage.fr:
+        return 'Pincez une corde — micro en écoute...';
+      case AppLanguage.es:
+        return 'Toca una cuerda — micrófono escuchando...';
+      case AppLanguage.sr:
+        return 'Okini žicu — mikrofon sluša...';
+    }
+  }
+
+  String get micUnavailableHint {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Microphone unavailable — use Reference Tone below to tune by ear.';
+      case AppLanguage.de:
+        return 'Mikrofon nicht verfügbar — nutze Referenztöne unten zum Stimmen nach Gehör.';
+      case AppLanguage.fr:
+        return 'Micro indisponible — utilisez les tons de référence ci-dessous.';
+      case AppLanguage.es:
+        return 'Micrófono no disponible — usa los tonos de referencia abajo.';
+      case AppLanguage.sr:
+        return 'Mikrofon trenutno nije dostupan — koristi Referentni ton žica (ispod) za štimovanje po sluhu.';
+    }
+  }
+
+  String get markStringTunedTooltip {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Mark string as tuned';
+      case AppLanguage.de:
+        return 'Saite als gestimmt markieren';
+      case AppLanguage.fr:
+        return 'Marquer la corde comme accordée';
+      case AppLanguage.es:
+        return 'Marcar cuerda como afinada';
+      case AppLanguage.sr:
+        return 'Označi žicu kao naštimovanu';
+    }
+  }
+
+  String instrumentStringsTitle(String tuningName) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'INSTRUMENT STRINGS (${tuningName.toUpperCase()})';
+      case AppLanguage.de:
+        return 'INSTRUMENTENSAITEN (${tuningName.toUpperCase()})';
+      case AppLanguage.fr:
+        return 'CORDES DE L\'INSTRUMENT (${tuningName.toUpperCase()})';
+      case AppLanguage.es:
+        return 'CUERDAS DEL INSTRUMENTO (${tuningName.toUpperCase()})';
+      case AppLanguage.sr:
+        return 'ŽICE INSTRUMENTA (${tuningName.toUpperCase()})';
+    }
+  }
+
+  String get thickestBassString {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Thickest string (Bass)';
+      case AppLanguage.de:
+        return 'Dickste Saite (Bass)';
+      case AppLanguage.fr:
+        return 'Corde la plus grave (Basse)';
+      case AppLanguage.es:
+        return 'Cuerda más gruesa (Grave)';
+      case AppLanguage.sr:
+        return 'Najdeblja žica (Bas)';
+    }
+  }
+
+  String get thinnestString {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Thinnest string (1st string)';
+      case AppLanguage.de:
+        return 'Dünnste Saite (1. Saite)';
+      case AppLanguage.fr:
+        return 'Corde la plus fine (1ère)';
+      case AppLanguage.es:
+        return 'Cuerda más fina (1ª cuerda)';
+      case AppLanguage.sr:
+        return 'Najtanja žica (1. žica)';
+    }
+  }
+
+  String stringNumberHint(int num) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'String $num';
+      case AppLanguage.de:
+        return '$num. Saite';
+      case AppLanguage.fr:
+        return 'Corde $num';
+      case AppLanguage.es:
+        return 'Cuerda $num';
+      case AppLanguage.sr:
+        return '$num. žica';
+    }
+  }
+
+  String stringBadge(int num) {
+    switch (language) {
+      case AppLanguage.en:
+        return '$num S';
+      case AppLanguage.de:
+        return '$num S';
+      case AppLanguage.fr:
+        return '$num C';
+      case AppLanguage.es:
+        return '$num C';
+      case AppLanguage.sr:
+        return '$num Ž';
+    }
+  }
+
+  String get visualBeatTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'VISUAL BEAT (TAP TO SET ACCENT)';
+      case AppLanguage.de:
+        return 'VISUELLER BEAT (TIPPE FÜR AKZENT)';
+      case AppLanguage.fr:
+        return 'TEMPO VISUEL (APPUYEZ POUR ACCENTUER)';
+      case AppLanguage.es:
+        return 'COMPÁS VISUAL (TOCA PARA EL ACENTO)';
+      case AppLanguage.sr:
+        return 'VIZUELNI TAKT (DODIRNI UDARAC ZA NAGLASAK)';
+    }
+  }
+
+  String get timeSignatureTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'TIME SIGNATURE';
+      case AppLanguage.de:
+        return 'TAKTART';
+      case AppLanguage.fr:
+        return 'MESURE (TIME SIGNATURE)';
+      case AppLanguage.es:
+        return 'COMPÁS (TIME SIGNATURE)';
+      case AppLanguage.sr:
+        return 'TAKT (TIME SIGNATURE)';
     }
   }
 }

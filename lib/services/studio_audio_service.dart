@@ -4,12 +4,65 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+import 'i18n_service.dart';
+
 /// Vrsta zvuka metronoma.
 enum MetronomeSoundType {
   woodblock,
   studioClick,
   hiHat,
   silentVisual;
+
+  String label(AppLanguage lang) {
+    switch (lang) {
+      case AppLanguage.en:
+        switch (this) {
+          case MetronomeSoundType.woodblock:
+            return 'Woodblock';
+          case MetronomeSoundType.studioClick:
+            return 'Studio Click (DAW)';
+          case MetronomeSoundType.hiHat:
+            return 'Sticks / Hi-Hat';
+          case MetronomeSoundType.silentVisual:
+            return 'Visual Flash Only';
+        }
+      case AppLanguage.de:
+        switch (this) {
+          case MetronomeSoundType.woodblock:
+            return 'Holzblock';
+          case MetronomeSoundType.studioClick:
+            return 'Studio-Klick (DAW)';
+          case MetronomeSoundType.hiHat:
+            return 'Hi-Hat / Sticks';
+          case MetronomeSoundType.silentVisual:
+            return 'Nur visuell (Stumm)';
+        }
+      case AppLanguage.fr:
+        switch (this) {
+          case MetronomeSoundType.woodblock:
+            return 'Woodblock';
+          case MetronomeSoundType.studioClick:
+            return 'Clic Studio';
+          case MetronomeSoundType.hiHat:
+            return 'Baguettes / Charleston';
+          case MetronomeSoundType.silentVisual:
+            return 'Visuel uniquement';
+        }
+      case AppLanguage.es:
+        switch (this) {
+          case MetronomeSoundType.woodblock:
+            return 'Bloque de madera';
+          case MetronomeSoundType.studioClick:
+            return 'Click de estudio';
+          case MetronomeSoundType.hiHat:
+            return 'Baquetas / Hi-Hat';
+          case MetronomeSoundType.silentVisual:
+            return 'Solo visual';
+        }
+      case AppLanguage.sr:
+        return labelSr;
+    }
+  }
 
   String get labelSr {
     switch (this) {

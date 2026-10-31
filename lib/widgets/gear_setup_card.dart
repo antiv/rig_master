@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
+import '../services/i18n_service.dart';
 import '../theme.dart';
 import 'rotary_knob.dart';
 
@@ -113,8 +114,8 @@ class GearSetupCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         isPedal
-                            ? '${setup.subType} • ${setup.placement.labelSr}'
-                            : '${setup.category.labelSr} • ${setup.subType}',
+                            ? '${setup.subType} • ${setup.placement.label(I18nService.instance.language)}'
+                            : '${setup.category.label(I18nService.instance.language)} • ${setup.subType}',
                         style: const TextStyle(
                           fontSize: 11.5,
                           color: RigColors.textMuted,
@@ -283,13 +284,13 @@ class SignalChainBanner extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(LucideIcons.cable, size: 15, color: RigColors.amber),
-              SizedBox(width: 7),
+              const Icon(LucideIcons.cable, size: 15, color: RigColors.amber),
+              const SizedBox(width: 7),
               Text(
-                'REDOSLED POVEZIVANJA (SIGNAL CHAIN)',
-                style: TextStyle(
+                I18nService.instance.signalChainTitle,
+                style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   color: RigColors.amber,

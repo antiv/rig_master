@@ -555,14 +555,24 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
     }
   }
 
-  String _tempoItalianMarking(int bpm) {
-    if (bpm < 60) return 'Largo (Veoma sporo)';
-    if (bpm < 76) return 'Adagio (Lagano / Balada)';
-    if (bpm < 108) return 'Andante (Umeren korak)';
-    if (bpm < 120) return 'Moderato (Srednji tempo)';
-    if (bpm < 156) return 'Allegro (Brzo / Rock Groove)';
-    if (bpm < 176) return 'Vivace (Živo i energično)';
-    return 'Presto (Ekstremno brzo / Thrash)';
+  String _tempoItalianMarking(int bpm, AppLanguage lang) {
+    if (lang == AppLanguage.sr) {
+      if (bpm < 60) return 'Largo (Veoma sporo)';
+      if (bpm < 76) return 'Adagio (Lagano / Balada)';
+      if (bpm < 108) return 'Andante (Umeren korak)';
+      if (bpm < 120) return 'Moderato (Srednji tempo)';
+      if (bpm < 156) return 'Allegro (Brzo / Rock Groove)';
+      if (bpm < 176) return 'Vivace (Živo i energično)';
+      return 'Presto (Ekstremno brzo / Thrash)';
+    } else {
+      if (bpm < 60) return 'Largo (Very slow)';
+      if (bpm < 76) return 'Adagio (Slow / Ballad)';
+      if (bpm < 108) return 'Andante (Walking pace)';
+      if (bpm < 120) return 'Moderato (Moderate tempo)';
+      if (bpm < 156) return 'Allegro (Fast / Rock Groove)';
+      if (bpm < 176) return 'Vivace (Lively & energetic)';
+      return 'Presto (Extremely fast / Thrash)';
+    }
   }
 
   // ===========================================================================
@@ -713,9 +723,10 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
   }
 
   Widget _buildSongContextBanner(SongRigPreset song) {
+    final i18n = I18nService.instance;
     final instName = song.sections.isNotEmpty
         ? song.sections.first.guitarSetup.gearName
-        : (_selectedGarageInstrument?.fullName ?? _instrumentType.labelSr);
+        : (_selectedGarageInstrument?.fullName ?? _instrumentType.label(i18n.language));
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -746,9 +757,9 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'PODEŠENO PREMA NUMERI',
-                      style: TextStyle(
+                    Text(
+                      i18n.tunedForSong,
+                      style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
                         color: RigColors.amberLight,
@@ -806,7 +817,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
               ),
               _buildSmallContextChip(
                 LucideIcons.slidersVertical,
-                'Štim: ${song.tuning}',
+                '${i18n.tuningLabel}: ${song.tuning}',
                 RigColors.ledGreen,
               ),
               _buildSmallContextChip(
@@ -878,9 +889,9 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (garageGuitars.isNotEmpty) ...[
-                const Text(
-                  'INSTRUMENT IZ TVOJE GARAŽE',
-                  style: TextStyle(
+                Text(
+                  i18n.instrumentFromGarage,
+                  style: const TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                     color: RigColors.guitarCyan,
@@ -938,9 +949,9 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
-              const Text(
-                'VRSTA INSTRUMENTA I ŠTIM',
-                style: TextStyle(
+              Text(
+                i18n.instrumentTypeAndTuning,
+                style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
                   color: RigColors.textMuted,
@@ -965,7 +976,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                         ),
                         onSelected: (_) => _selectInstrumentFamily(fam),
                         label: Text(
-                          fam.labelSr,
+                          fam.label(i18n.language),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight:
@@ -1126,10 +1137,10 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
               ),
               if (_micPermissionDeniedOrUnavailable) ...[
                 const SizedBox(height: 8),
-                const Text(
-                  'Mikrofon trenutno nije dostupan — koristi Referentni ton žica (ispod) za štimovanje po sluhu.',
+                Text(
+                  i18n.micUnavailableHint,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11.5,
                     color: RigColors.amberLight,
                   ),
@@ -1200,8 +1211,12 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                             child: Center(
                               child: Text(
                                 _micListening && _detectedFrequencyHz > 25.0
-                                    ? '${pitch.detectedHz.toStringAsFixed(1)} Hz  •  Cilj ${pitch.targetHz.toStringAsFixed(1)} Hz (${pitch.cents >= 0 ? "+" : ""}${pitch.cents.toStringAsFixed(0)} ct)'
-                                    : 'Cilj (${activeStr.stringNumber}. žica ${activeStr.fullNote}): ${activeStr.frequencyForA4(_a4CalibrationHz.toDouble()).toStringAsFixed(2)} Hz',
+                                    ? '${pitch.detectedHz.toStringAsFixed(1)} Hz  •  ${i18n.language == AppLanguage.sr ? "Cilj" : "Target"} ${pitch.targetHz.toStringAsFixed(1)} Hz (${pitch.cents >= 0 ? "+" : ""}${pitch.cents.toStringAsFixed(0)} ct)'
+                                    : i18n.targetStringNoteFreq(
+                                        activeStr.stringNumber,
+                                        activeStr.fullNote,
+                                        activeStr.frequencyForA4(_a4CalibrationHz.toDouble()).toStringAsFixed(2),
+                                      ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
@@ -1251,7 +1266,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                               ? LucideIcons.arrowUpRight
                               : LucideIcons.arrowDownRight));
                   final String bannerText = isWaitingForMic
-                      ? 'Okini žicu — mikrofon sluša...'
+                      ? i18n.pluckStringHint
                       : (pitch.isInTune
                           ? i18n.inTuneLabel
                           : (pitch.isFlat
@@ -1316,7 +1331,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                         ),
                         icon: const Icon(LucideIcons.volume2, size: 17),
                         label: Text(
-                          'Odsviraj ${activeStr.stringNumber}. žicu (${activeStr.fullNote})',
+                          i18n.playStringNote(activeStr.stringNumber, activeStr.fullNote),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1379,7 +1394,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'ŽICE INSTRUMENTA (${_selectedTuning.name.toUpperCase()})',
+                      i18n.instrumentStringsTitle(_selectedTuning.name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1394,9 +1409,9 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'Hromatski',
-                        style: TextStyle(
+                      Text(
+                        i18n.language == AppLanguage.sr ? 'Hromatski' : 'Chromatic',
+                        style: const TextStyle(
                           fontSize: 11.5,
                           color: RigColors.textSecondary,
                         ),
@@ -1414,7 +1429,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                _selectedTuning.descriptionSr,
+                _selectedTuning.description(i18n.language),
                 style: const TextStyle(
                   fontSize: 12,
                   color: RigColors.textSecondary,
@@ -1422,7 +1437,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
               ),
               const SizedBox(height: 12),
               for (final str in _selectedTuning.strings) ...[
-                _buildStringRowCard(str),
+                _buildStringRowCard(str, i18n),
                 const SizedBox(height: 8),
               ],
             ],
@@ -1432,7 +1447,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
     );
   }
 
-  Widget _buildStringRowCard(TuningStringSpec str) {
+  Widget _buildStringRowCard(TuningStringSpec str, I18nService i18n) {
     final isSelected = _lockedString?.stringNumber == str.stringNumber;
     final isMarkedTuned = _tunedStrings.contains(str.stringNumber);
     final hz = str.frequencyForA4(_a4CalibrationHz.toDouble());
@@ -1469,7 +1484,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Text(
-                '${str.stringNumber}Ž',
+                i18n.stringBadge(str.stringNumber),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w900,
@@ -1508,10 +1523,10 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                   const SizedBox(height: 2),
                   Text(
                     str.stringNumber == _selectedTuning.strings.first.stringNumber
-                        ? 'Najdeblja žica (Bas)'
+                        ? i18n.thickestBassString
                         : (str.stringNumber == 1
-                            ? 'Najtanja žica (1. žica)'
-                            : '${str.stringNumber}. žica'),
+                            ? i18n.thinnestString
+                            : i18n.stringNumberHint(str.stringNumber)),
                     style: const TextStyle(
                       fontSize: 11,
                       color: RigColors.textMuted,
@@ -1522,7 +1537,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
             ),
             IconButton(
               onPressed: () => _selectAndPlayString(str),
-              tooltip: 'Odsviraj referentni ton',
+              tooltip: i18n.playStringNote(str.stringNumber, str.fullNote),
               icon: Icon(
                 LucideIcons.volume2,
                 size: 18,
@@ -1540,7 +1555,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                   }
                 });
               },
-              tooltip: 'Označi žicu kao naštimovanu',
+              tooltip: i18n.markStringTunedTooltip,
               icon: Icon(
                 isMarkedTuned ? LucideIcons.circleCheck : LucideIcons.circle,
                 size: 19,
@@ -1574,12 +1589,12 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'VIZUELNI TAKT (DODIRNI UDARAC ZA NAGLASAK)',
+                      i18n.visualBeatTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
                         color: RigColors.amberLight,
@@ -1694,7 +1709,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'BPM  •  ${_tempoItalianMarking(_bpm)}',
+                'BPM  •  ${_tempoItalianMarking(_bpm, i18n.language)}',
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -1738,9 +1753,9 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  const Text(
-                    'Vežba brzine:',
-                    style: TextStyle(
+                  Text(
+                    i18n.speedTrainerLabel,
+                    style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: RigColors.textSecondary,
@@ -1850,9 +1865,9 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'TAKT (TIME SIGNATURE)',
-                style: TextStyle(
+              Text(
+                i18n.timeSignatureTitle,
+                style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
                   color: RigColors.textMuted,
@@ -1885,9 +1900,11 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                 }).toList(),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'PODELA UDARCA (SUBDIVISION)',
-                style: TextStyle(
+              Text(
+                i18n.language == AppLanguage.sr
+                    ? 'PODELA UDARCA (SUBDIVISION)'
+                    : 'SUBDIVISION',
+                style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
                   color: RigColors.textMuted,
@@ -1899,10 +1916,30 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  (sub: 1, label: '♩ Četvrtine (1x)'),
-                  (sub: 2, label: '♫ Osmine (2x)'),
-                  (sub: 3, label: '3 Triole (3x)'),
-                  (sub: 4, label: '♬ Šesnaestine (4x)'),
+                  (
+                    sub: 1,
+                    label: i18n.language == AppLanguage.sr
+                        ? '♩ Četvrtine (1x)'
+                        : '♩ Quarter (1x)'
+                  ),
+                  (
+                    sub: 2,
+                    label: i18n.language == AppLanguage.sr
+                        ? '♫ Osmine (2x)'
+                        : '♫ 8ths (2x)'
+                  ),
+                  (
+                    sub: 3,
+                    label: i18n.language == AppLanguage.sr
+                        ? '3 Triole (3x)'
+                        : '3 Triplets (3x)'
+                  ),
+                  (
+                    sub: 4,
+                    label: i18n.language == AppLanguage.sr
+                        ? '♬ Šesnaestine (4x)'
+                        : '♬ 16ths (4x)'
+                  ),
                 ].map((item) {
                   final selected = _subdivision == item.sub;
                   return ChoiceChip(
@@ -1932,9 +1969,9 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                 }).toList(),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'ZVUK METRONOMA I VIBRACIJA',
-                style: TextStyle(
+              Text(
+                i18n.metronomeSoundAndHaptics,
+                style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
                   color: RigColors.textMuted,
@@ -1957,7 +1994,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                     ),
                     onSelected: (_) => setState(() => _soundType = s),
                     label: Text(
-                      s.labelSr,
+                      s.label(i18n.language),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -1970,20 +2007,26 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
                 }).toList(),
               ),
               const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text(
-                  'Haptički puls (vibracija na udarac)',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: RigColors.textPrimary,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      i18n.hapticPulseLabel,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: RigColors.textPrimary,
+                      ),
+                    ),
                   ),
-                ),
-                value: _hapticsEnabled,
-                activeThumbColor: RigColors.amber,
-                onChanged: (v) => setState(() => _hapticsEnabled = v),
+                  Switch(
+                    value: _hapticsEnabled,
+                    activeThumbColor: RigColors.amber,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: (v) => setState(() => _hapticsEnabled = v),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1991,7 +2034,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
         const SizedBox(height: 14),
 
         // 3. Brzi izbor tempa iz sačuvanih ili poznatih pesama
-        _buildQuickSongTemposCard(),
+        _buildQuickSongTemposCard(i18n),
       ],
     );
   }
@@ -2019,7 +2062,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
     );
   }
 
-  Widget _buildQuickSongTemposCard() {
+  Widget _buildQuickSongTemposCard(I18nService i18n) {
     final quickTempos = <({String title, int bpm, String meter, SongRigPreset? preset})>[
       for (final p in widget.savedPresets.take(6))
         (
@@ -2049,9 +2092,9 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'BRZI TEMPO PO PESMAMA',
-            style: TextStyle(
+          Text(
+            i18n.quickTempoSuggestions,
+            style: const TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
               color: RigColors.amberLight,
