@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:rig_master/constants/gear_catalog.dart';
 import 'package:rig_master/main.dart';
 import 'package:rig_master/models/gear_item.dart';
@@ -28,6 +27,7 @@ void main() {
     final gear = [
       catalog.firstWhere((g) => g.id == 'gtr_fender_strat_sss'),
       catalog.firstWhere((g) => g.id == 'gtr_gibson_les_paul'),
+      catalog.firstWhere((g) => g.id == 'gtr_martin_d28_acoustic'),
       catalog.firstWhere((g) => g.id == 'amp_marshall_jcm800'),
       catalog.firstWhere((g) => g.id == 'amp_fender_twin_deluxe'),
       catalog.firstWhere((g) => g.id == 'pdl_ibanez_ts9'),

@@ -102,7 +102,7 @@ class GearSetupCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        setup.gearName,
+                        setup.localizedGearName(I18nService.instance.language),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -114,8 +114,8 @@ class GearSetupCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         isPedal
-                            ? '${setup.subType} • ${setup.placement.label(I18nService.instance.language)}'
-                            : '${setup.category.label(I18nService.instance.language)} • ${setup.subType}',
+                            ? '${setup.localizedSubType(I18nService.instance.language)} • ${setup.placement.label(I18nService.instance.language)}'
+                            : '${setup.category.label(I18nService.instance.language)} • ${setup.localizedSubType(I18nService.instance.language)}',
                         style: const TextStyle(
                           fontSize: 11.5,
                           color: RigColors.textMuted,
@@ -142,9 +142,9 @@ class GearSetupCard extends StatelessWidget {
                     children: selectors
                         .map(
                           (s) => ControlSelectorBadge(
-                            label: s.label,
+                            label: s.localizedLabel(I18nService.instance.language),
                             selectedValue: s.selectedOption.isNotEmpty
-                                ? s.selectedOption
+                                ? s.localizedSelectedOption(I18nService.instance.language)
                                 : s.numericValue.toStringAsFixed(0),
                             accentColor: _accentColor,
                           ),
@@ -162,7 +162,7 @@ class GearSetupCard extends StatelessWidget {
                       children: knobs
                           .map(
                             (k) => RotaryKnob(
-                              label: k.label,
+                              label: k.localizedLabel(I18nService.instance.language),
                               value: k.numericValue,
                               accentColor: _accentColor,
                               dimmed: isBypassed,

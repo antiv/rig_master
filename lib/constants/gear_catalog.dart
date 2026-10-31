@@ -1,4 +1,5 @@
 import '../models/gear_item.dart';
+import '../services/i18n_service.dart';
 
 /// Katalog najpoznatijih gitara, pojačala i pedala sa njihovim stvarnim kontrolama.
 const List<GearItem> kBuiltInGearCatalog = [
@@ -2564,6 +2565,15 @@ class GearWizardSubtype {
   final String defaultSubType;
   final String defaultKnobsCsv;
   final bool defaultHasCoilSplit;
+
+  String localizedTitle(AppLanguage lang) =>
+      I18nService.instance.localizeWizardSubtypeTitle(id, title, lang);
+
+  String localizedSubtitle(AppLanguage lang) =>
+      I18nService.instance.localizeWizardSubtypeSubtitle(id, subtitle, lang);
+
+  String localizedCustomName(AppLanguage lang) =>
+      I18nService.instance.localizeGearName(defaultCustomName, lang);
 }
 
 /// Korak 1 u Wizardu: glavna vrsta uređaja u okviru kategorije
@@ -2583,6 +2593,12 @@ class GearWizardType {
   final String subtitle;
   final String emoji;
   final List<GearWizardSubtype> subtypes;
+
+  String localizedTitle(AppLanguage lang) =>
+      I18nService.instance.localizeWizardTypeTitle(id, title, lang);
+
+  String localizedSubtitle(AppLanguage lang) =>
+      I18nService.instance.localizeWizardTypeSubtitle(id, subtitle, lang);
 }
 
 List<GearWizardType> wizardStepsForCategory(GearCategory category) {
@@ -3355,7 +3371,9 @@ List<GearControlSpec> defaultControlsForCustom(
   final lower = subType.toLowerCase();
   switch (category) {
     case GearCategory.guitar:
-      if (lower.contains('klasična') && !lower.contains('ozvučena')) {
+      if ((lower.contains('klasič') || lower.contains('classic')) &&
+          !lower.contains('ozvučen') &&
+          !lower.contains('electro')) {
         return const [
           GearControlSpec(
             id: 'picking_pos',
@@ -3376,7 +3394,10 @@ List<GearControlSpec> defaultControlsForCustom(
           GearControlSpec(id: 'dynamics', label: 'Dinamika / Projekcija (0-10)'),
         ];
       }
-      if (lower.contains('ukulele') && !lower.contains('ozvučen')) {
+      if (lower.contains('ukulele') &&
+          !lower.contains('ozvučen') &&
+          !lower.contains('electro') &&
+          !lower.contains('eq')) {
         return const [
           GearControlSpec(
             id: 'picking_pos',
@@ -3391,7 +3412,9 @@ List<GearControlSpec> defaultControlsForCustom(
           GearControlSpec(id: 'dynamics', label: 'Dinamika / Jačina (0-10)'),
         ];
       }
-      if (lower.contains('akustična') && !lower.contains('ozvučena')) {
+      if ((lower.contains('akustič') || lower.contains('acoustic')) &&
+          !lower.contains('ozvučen') &&
+          !lower.contains('electro')) {
         return const [
           GearControlSpec(
             id: 'picking_pos',
@@ -3412,7 +3435,9 @@ List<GearControlSpec> defaultControlsForCustom(
           GearControlSpec(id: 'dynamics', label: 'Dinamika / Attack (0-10)'),
         ];
       }
-      if (lower.contains('ozvučen')) {
+      if (lower.contains('ozvučen') ||
+          lower.contains('electro') ||
+          lower.contains('piezo')) {
         return const [
           GearControlSpec(id: 'volume', label: 'Preamp Volume'),
           GearControlSpec(id: 'bass', label: 'Bass EQ'),
@@ -3420,7 +3445,7 @@ List<GearControlSpec> defaultControlsForCustom(
           GearControlSpec(id: 'treble', label: 'Treble EQ'),
         ];
       }
-      if (lower.contains('bas')) {
+      if (lower.contains('bas') || lower.contains('bass')) {
         if (lower.contains('jazz') || lower.contains('pj')) {
           return const [
             GearControlSpec(id: 'neck_vol', label: 'Neck Pickup Vol'),

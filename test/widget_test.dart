@@ -381,5 +381,56 @@ void main() {
       expect(a4Match.cents.abs(), lessThan(0.1));
       expect(a4Match.isInTune, isTrue);
     });
+
+    test('Lokalizacija liste opreme prevodi termine poput Gitara, Akustična gitara, podtipove i kontrole na Engleski', () {
+      final i18n = I18nService.instance;
+      
+      // Provera subType prevoda
+      expect(i18n.localizeSubType('Gitara', AppLanguage.en), 'Guitar');
+      expect(i18n.localizeSubType('Akustična gitara (Dreadnought)', AppLanguage.en), 'Acoustic Guitar (Dreadnought)');
+      expect(i18n.localizeSubType('Akustična gitara (Concert / OM)', AppLanguage.en), 'Acoustic Guitar (Concert / OM)');
+      expect(i18n.localizeSubType('Ozvučena akustična (Cutaway EQ)', AppLanguage.en), 'Electro-Acoustic (Cutaway EQ)');
+      expect(i18n.localizeSubType('Klasična gitara (Najlonske žice)', AppLanguage.en), 'Classical Guitar (Nylon Strings)');
+      expect(i18n.localizeSubType('Bas gitara (Jazz / Precision)', AppLanguage.en), 'Bass Guitar (Jazz / Precision)');
+      expect(i18n.localizeSubType('Pojačalo', AppLanguage.en), 'Amplifier');
+      expect(i18n.localizeSubType('Akustično pojačalo (Combo)', AppLanguage.en), 'Acoustic Amplifier (Combo)');
+      expect(i18n.localizeSubType('Bas pojačalo (Bass Combo)', AppLanguage.en), 'Bass Amplifier (Bass Combo)');
+      expect(i18n.localizeSubType('Sobno pojačalo (Practice Combo)', AppLanguage.en), 'Practice Amp (Combo)');
+
+      // Provera GearItem model metoda
+      const acousticItem = GearItem(
+        id: 'test_aco',
+        brand: 'Yamaha',
+        name: 'Akustična Dreadnought',
+        category: GearCategory.guitar,
+        subType: 'Akustična gitara (Dreadnought)',
+        controls: [
+          GearControlSpec(id: 'c1', label: 'Pozicija desne ruke'),
+          GearControlSpec(id: 'c2', label: 'Magnet (5-Way)'),
+        ],
+      );
+      expect(acousticItem.localizedSubType(AppLanguage.en), 'Acoustic Guitar (Dreadnought)');
+      expect(acousticItem.localizedName(AppLanguage.en), 'Acoustic Dreadnought');
+      expect(acousticItem.localizedFullName(AppLanguage.en), 'Yamaha Acoustic Dreadnought');
+      expect(acousticItem.controls[0].localizedLabel(AppLanguage.en), 'Right Hand Position');
+      expect(acousticItem.controls[1].localizedLabel(AppLanguage.en), 'Pickup (5-Way)');
+
+      // Provera GearSetup modela
+      const setup = GearSetup(
+        gearId: 'test_aco',
+        gearName: 'Akustična Dreadnought',
+        category: GearCategory.guitar,
+        subType: 'Akustična gitara (Dreadnought)',
+        settings: [],
+      );
+      expect(setup.localizedSubType(AppLanguage.en), 'Acoustic Guitar (Dreadnought)');
+      expect(setup.localizedGearName(AppLanguage.en), 'Acoustic Dreadnought');
+
+      // Provera Wizard koraka
+      final guitarSteps = wizardStepsForCategory(GearCategory.guitar);
+      final acousticStep = guitarSteps.firstWhere((s) => s.id == 'acoustic_unplugged');
+      expect(acousticStep.localizedTitle(AppLanguage.en), 'Acoustic Guitar (Standard)');
+      expect(acousticStep.subtypes.first.localizedTitle(AppLanguage.en), 'Dreadnought / Western');
+    });
   });
 }

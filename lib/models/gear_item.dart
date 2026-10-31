@@ -95,6 +95,12 @@ class GearControlSpec {
   final double max;
   final List<String> options;
 
+  String localizedLabel(AppLanguage lang) =>
+      I18nService.instance.localizeControlLabel(label, lang);
+
+  List<String> localizedOptions(AppLanguage lang) =>
+      options.map((o) => I18nService.instance.localizeControlOption(o, lang)).toList();
+
   GearControlSpec copyWith({
     String? id,
     String? label,
@@ -164,6 +170,20 @@ class GearItem {
   final bool isCustom;
 
   String get fullName => brand.isEmpty ? name : '$brand $name';
+
+  String localizedName(AppLanguage lang) =>
+      I18nService.instance.localizeGearName(name, lang);
+
+  String localizedFullName(AppLanguage lang) {
+    final lName = localizedName(lang);
+    return brand.isEmpty ? lName : '$brand $lName';
+  }
+
+  String localizedSubType(AppLanguage lang) =>
+      I18nService.instance.localizeSubType(subType, lang);
+
+  String localizedDescription(AppLanguage lang) =>
+      I18nService.instance.localizeDescription(description, lang);
 
   GearItem copyWith({
     String? id,

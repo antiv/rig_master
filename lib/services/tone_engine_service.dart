@@ -1553,7 +1553,8 @@ STRIKTNA PRAVILA PROTIV HALUCINACIJA (OBAVEZNO POŠTUJ):
           brand: parsed['brand'] as String? ?? '',
           name: parsed['name'] as String? ?? trimmed,
           category: category,
-          subType: parsed['subType'] as String? ?? category.labelSr,
+          subType: parsed['subType'] as String? ??
+              category.label(I18nService.instance.language),
           description: parsed['description'] as String? ??
               '${llmResult.provider} prepoznate specifikacije i kontrole uređaja.',
           controls: controls,
@@ -1832,7 +1833,7 @@ STRIKTNA PRAVILA PROTIV HALUCINACIJA (OBAVEZNO POŠTUJ):
 
     String subType = (subTypeHint != null && subTypeHint.trim().isNotEmpty)
         ? subTypeHint.trim()
-        : category.labelSr;
+        : category.label(I18nService.instance.language);
 
     if (category == GearCategory.guitar) {
       if (wizardTypeId == 'classical_guitar' ||

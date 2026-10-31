@@ -193,7 +193,7 @@ class GearGarageScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                item.fullName,
+                                item.localizedFullName(i18n.language),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -204,7 +204,7 @@ class GearGarageScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                item.subType,
+                                item.localizedSubType(i18n.language),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -244,7 +244,7 @@ class GearGarageScreen extends StatelessWidget {
                         ),
                       IconButton(
                         onPressed: () => onRemoveGear(item.id),
-                        tooltip: 'Ukloni',
+                        tooltip: i18n.removeBtnTooltip,
                         icon: const Icon(
                           LucideIcons.trash2,
                           size: 16,
@@ -270,7 +270,7 @@ class GearGarageScreen extends StatelessWidget {
                               border: Border.all(color: RigColors.borderSubtle),
                             ),
                             child: Text(
-                              c.label,
+                              c.localizedLabel(i18n.language),
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: RigColors.textSecondary,
@@ -541,8 +541,8 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
                     // Opis
                     TextField(
                       controller: _descriptionCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Opis opreme / Napomene',
+                      decoration: InputDecoration(
+                        labelText: i18n.gearDescriptionLabel,
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -669,7 +669,7 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
               const SizedBox(width: 6),
               IconButton(
                 onPressed: () => _removeControl(index),
-                tooltip: 'Obriši kontrolu',
+                tooltip: i18n.deleteControlTooltip,
                 icon: const Icon(
                   LucideIcons.trash2,
                   size: 18,
@@ -816,18 +816,19 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
   }
 
   void _updateDefaultCustomControls(GearCategory cat) {
+    final i18n = I18nService.instance;
     _aiDetectedControls = null;
     _hasCoilSplit = false;
-    _customDescription = 'Ručno dodata oprema';
+    _customDescription = i18n.customGearDescription;
     switch (cat) {
       case GearCategory.guitar:
         _brandCtrl.text = 'Custom';
-        _nameCtrl.text = 'Stratocaster Copy';
+        _nameCtrl.text = i18n.language == AppLanguage.sr ? 'Stratocaster Kopija' : 'Stratocaster Copy';
         _subTypeCtrl.text = 'Single-Coil (SSS) / Strat';
         _customKnobsCtrl.text = 'Volume, Tone 1, Tone 2';
       case GearCategory.amp:
         _brandCtrl.text = 'Custom';
-        _nameCtrl.text = 'Practice Combo Amp';
+        _nameCtrl.text = i18n.language == AppLanguage.sr ? 'Sobno kombo pojačalo' : 'Practice Combo Amp';
         _subTypeCtrl.text = 'Combo / Head';
         _customKnobsCtrl.text = 'Gain, Bass, Middle, Treble, Reverb, Volume';
       case GearCategory.pedal:
@@ -839,25 +840,27 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
   }
 
   void _applySubtypeToCustomForm(GearWizardSubtype subtype) {
+    final i18n = I18nService.instance;
     setState(() {
       _aiDetectedControls = null;
       _brandCtrl.text = subtype.defaultBrand;
-      _nameCtrl.text = subtype.defaultCustomName;
-      _subTypeCtrl.text = subtype.defaultSubType;
+      _nameCtrl.text = subtype.localizedCustomName(i18n.language);
+      _subTypeCtrl.text = i18n.localizeSubType(subtype.defaultSubType);
       _customKnobsCtrl.text = subtype.defaultKnobsCsv;
       _hasCoilSplit = subtype.defaultHasCoilSplit;
-      _customDescription = 'No-Name / Custom (${subtype.title})';
+      _customDescription = '${i18n.customLabel} (${subtype.localizedTitle(i18n.language)})';
       _customMode = true;
     });
   }
 
   void _quickAddNoNameFromSubtype(GearWizardSubtype subtype) {
+    final i18n = I18nService.instance;
     _brandCtrl.text = subtype.defaultBrand;
-    _nameCtrl.text = subtype.defaultCustomName;
-    _subTypeCtrl.text = subtype.defaultSubType;
+    _nameCtrl.text = subtype.localizedCustomName(i18n.language);
+    _subTypeCtrl.text = i18n.localizeSubType(subtype.defaultSubType);
     _customKnobsCtrl.text = subtype.defaultKnobsCsv;
     _hasCoilSplit = subtype.defaultHasCoilSplit;
-    _customDescription = 'Generički / No-Name uređaj (${subtype.title})';
+    _customDescription = '${i18n.genericNoNameDevice} (${subtype.localizedTitle(i18n.language)})';
     _aiDetectedControls = null;
     _saveCustomGear(closeSheet: false);
   }
@@ -870,12 +873,14 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
         String subType,
         String knobs,
         bool coilSplit
-      })> _templatesForCategory(GearCategory cat) {
+      })> _templatesForCategory(GearCategory cat, [AppLanguage? lang]) {
+    final language = lang ?? I18nService.instance.language;
+    final isSr = language == AppLanguage.sr;
     switch (cat) {
       case GearCategory.guitar:
-        return const [
+        return [
           (
-            label: 'Strat kopija (SSS)',
+            label: isSr ? 'Strat kopija (SSS)' : 'Strat Copy (SSS)',
             defaultBrand: 'No-Name / Custom',
             defaultName: 'Stratocaster Copy',
             subType: 'Single-Coil (SSS)',
@@ -883,7 +888,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: false,
           ),
           (
-            label: 'Les Paul / SG kopija (HH)',
+            label: isSr ? 'Les Paul / SG kopija (HH)' : 'Les Paul / SG Copy (HH)',
             defaultBrand: 'No-Name / Custom',
             defaultName: 'Les Paul Copy',
             subType: 'Dual Humbucker (HH)',
@@ -899,7 +904,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: true,
           ),
           (
-            label: 'Tele kopija (SS)',
+            label: isSr ? 'Tele kopija (SS)' : 'Tele Copy (SS)',
             defaultBrand: 'No-Name / Custom',
             defaultName: 'Telecaster Copy',
             subType: 'Single-Coil (SS) Tele',
@@ -907,34 +912,34 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: false,
           ),
           (
-            label: 'Akustična (Obična)',
+            label: isSr ? 'Akustična (Obična)' : 'Acoustic (Standard)',
             defaultBrand: 'No-Name / Custom',
-            defaultName: 'Akustična Dreadnought',
-            subType: 'Akustična gitara (Dreadnought)',
-            knobs: 'Dinamika / Attack (0-10)',
+            defaultName: isSr ? 'Akustična Dreadnought' : 'Acoustic Dreadnought',
+            subType: isSr ? 'Akustična gitara (Dreadnought)' : 'Acoustic Guitar (Dreadnought)',
+            knobs: isSr ? 'Dinamika / Attack (0-10)' : 'Dynamics / Attack (0-10)',
             coilSplit: false,
           ),
           (
-            label: 'Akustična (Ozvučena EQ)',
+            label: isSr ? 'Akustična (Ozvučena EQ)' : 'Electro-Acoustic (EQ)',
             defaultBrand: 'No-Name / Custom',
-            defaultName: 'Ozvučena Akustična',
-            subType: 'Ozvučena akustična (Cutaway EQ)',
+            defaultName: isSr ? 'Ozvučena Akustična' : 'Electro-Acoustic Guitar',
+            subType: isSr ? 'Ozvučena akustična (Cutaway EQ)' : 'Electro-Acoustic (Cutaway EQ)',
             knobs: 'Preamp Volume, Bass, Middle, Treble',
             coilSplit: false,
           ),
           (
-            label: 'Klasična (Najlon)',
+            label: isSr ? 'Klasična (Najlon)' : 'Classical (Nylon)',
             defaultBrand: 'No-Name / Custom',
-            defaultName: 'Klasična gitara 4/4',
-            subType: 'Klasična gitara (Najlonske žice)',
-            knobs: 'Dinamika / Projekcija (0-10)',
+            defaultName: isSr ? 'Klasična gitara 4/4' : 'Classical Guitar 4/4',
+            subType: isSr ? 'Klasična gitara (Najlonske žice)' : 'Classical Guitar (Nylon Strings)',
+            knobs: isSr ? 'Dinamika / Projekcija (0-10)' : 'Dynamics / Projection (0-10)',
             coilSplit: false,
           ),
           (
-            label: 'Bas gitara (P-Bass / J-Bass)',
+            label: isSr ? 'Bas gitara (P-Bass / J-Bass)' : 'Bass Guitar (P-Bass / J-Bass)',
             defaultBrand: 'No-Name / Custom',
             defaultName: 'Electric Bass Guitar',
-            subType: 'Bas gitara (Jazz / Precision)',
+            subType: isSr ? 'Bas gitara (Jazz / Precision)' : 'Bass Guitar (Jazz / Precision)',
             knobs: 'Neck Vol, Bridge Vol, Master Tone',
             coilSplit: false,
           ),
@@ -942,15 +947,15 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             label: 'Ukulele',
             defaultBrand: 'No-Name / Custom',
             defaultName: 'Ukulele (Soprano / Concert)',
-            subType: 'Ukulele (Akustični Soprano/Concert)',
-            knobs: 'Dinamika / Jačina (0-10)',
+            subType: isSr ? 'Ukulele (Akustični Soprano/Concert)' : 'Ukulele (Acoustic Soprano/Concert)',
+            knobs: isSr ? 'Dinamika / Jačina (0-10)' : 'Dynamics / Volume (0-10)',
             coilSplit: false,
           ),
         ];
       case GearCategory.amp:
-        return const [
+        return [
           (
-            label: 'Sobno pojačalo (Clean/Drive)',
+            label: isSr ? 'Sobno pojačalo (Clean/Drive)' : 'Practice Amp (Clean/Drive)',
             defaultBrand: 'No-Name',
             defaultName: 'Practice Combo Amp',
             subType: 'Solid-State Practice Combo',
@@ -958,7 +963,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: false,
           ),
           (
-            label: 'Lampaško Combo',
+            label: isSr ? 'Lampaško Combo' : 'Tube Combo Amp',
             defaultBrand: 'Custom',
             defaultName: 'Tube Combo Amp',
             subType: 'Tube Combo Amp',
@@ -966,7 +971,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: false,
           ),
           (
-            label: 'Glava + Kabinet (High-Gain)',
+            label: isSr ? 'Glava + Kabinet (High-Gain)' : 'Head + Cab (High-Gain)',
             defaultBrand: 'Custom',
             defaultName: 'High-Gain Head + Cab',
             subType: 'High-Gain Multi-Channel',
@@ -974,26 +979,26 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: false,
           ),
           (
-            label: 'Akustično pojačalo',
+            label: isSr ? 'Akustično pojačalo' : 'Acoustic Amp',
             defaultBrand: 'No-Name',
             defaultName: 'Acoustic Combo Amp',
-            subType: 'Akustično pojačalo (Acoustic Combo)',
+            subType: isSr ? 'Akustično pojačalo (Acoustic Combo)' : 'Acoustic Amplifier (Combo)',
             knobs: 'Volume, Bass, Middle, Treble, Chorus, Reverb',
             coilSplit: false,
           ),
           (
-            label: 'Bas pojačalo',
+            label: isSr ? 'Bas pojačalo' : 'Bass Amp',
             defaultBrand: 'No-Name',
             defaultName: 'Bass Combo Amp',
-            subType: 'Bas pojačalo (Bass Combo)',
+            subType: isSr ? 'Bas pojačalo (Bass Combo)' : 'Bass Amplifier (Bass Combo)',
             knobs: 'Gain, Drive, Bass, Low-Mid, High-Mid, Treble, Master',
             coilSplit: false,
           ),
         ];
       case GearCategory.pedal:
-        return const [
+        return [
           (
-            label: 'No-name Overdrive',
+            label: isSr ? 'No-name Overdrive' : 'No-Name Overdrive',
             defaultBrand: 'No-Name',
             defaultName: 'Overdrive',
             subType: 'Overdrive',
@@ -1001,7 +1006,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: false,
           ),
           (
-            label: 'No-name Distortion',
+            label: isSr ? 'No-name Distortion' : 'No-Name Distortion',
             defaultBrand: 'No-Name',
             defaultName: 'Distortion',
             subType: 'Hard-Clipping Distortion',
@@ -1009,7 +1014,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: false,
           ),
           (
-            label: 'No-name Fuzz',
+            label: isSr ? 'No-name Fuzz' : 'No-Name Fuzz',
             defaultBrand: 'No-Name',
             defaultName: 'Fuzz',
             subType: 'Fuzz',
@@ -1017,7 +1022,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: false,
           ),
           (
-            label: 'No-name Delay / Echo',
+            label: isSr ? 'No-name Delay / Echo' : 'No-Name Delay / Echo',
             defaultBrand: 'No-Name',
             defaultName: 'Delay / Echo',
             subType: 'Analog / Digital Delay',
@@ -1025,7 +1030,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             coilSplit: false,
           ),
           (
-            label: 'No-name Chorus',
+            label: isSr ? 'No-name Chorus' : 'No-Name Chorus',
             defaultBrand: 'No-Name',
             defaultName: 'Chorus',
             subType: 'Chorus / Modulation',
@@ -1046,6 +1051,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
         subId == 'uke_elec' ||
         typeId == 'acoustic_electro' ||
         subText.contains('ozvučen') ||
+        subText.contains('electro') ||
         subText.contains('piezo') ||
         subText.contains('preamp') ||
         subText.contains('eq');
@@ -1057,9 +1063,13 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
         subId == 'cls_acoustic' ||
         subId == 'uke_aco' ||
         subText.contains('akustičn') ||
+        subText.contains('acoustic') ||
         subText.contains('klasičn') ||
+        subText.contains('classical') ||
         subText.contains('najlon') ||
-        subText.contains('ukulele');
+        subText.contains('nylon') ||
+        subText.contains('ukulele') ||
+        subText.contains('uke');
   }
 
   bool get _isElectricGuitarInForm {
@@ -1078,10 +1088,15 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
       return false;
     }
     if (subText.contains('akustičn') ||
+        subText.contains('acoustic') ||
         subText.contains('klasičn') ||
+        subText.contains('classical') ||
         subText.contains('najlon') ||
+        subText.contains('nylon') ||
         subText.contains('ukulele') ||
-        subText.contains('bas gitara') ||
+        subText.contains('uke') ||
+        subText.contains('bas') ||
+        subText.contains('bass') ||
         subText.contains('precision') ||
         subText.contains('jazz bass')) {
       return false;
@@ -1314,7 +1329,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Nema u katalogu? AI Prepoznaj za "${_search.trim()}"',
+                              i18n.notInCatalogAiSearch(_search.trim()),
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
@@ -1383,18 +1398,18 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(color: RigColors.amber.withValues(alpha: 0.5)),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(
+                                      const Icon(
                                         LucideIcons.arrowLeft,
                                         size: 14,
                                         color: RigColors.amberLight,
                                       ),
-                                      SizedBox(width: 4),
+                                      const SizedBox(width: 4),
                                       Text(
-                                        'Nazad',
-                                        style: TextStyle(
+                                        i18n.backBtn,
+                                        style: const TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                           color: RigColors.amberLight,
@@ -1415,9 +1430,9 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'IZABRANA KATEGORIJA U ČAROBNJAKU',
-                                      style: TextStyle(
+                                    Text(
+                                      i18n.selectedCategoryHeader,
+                                      style: const TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w800,
                                         color: RigColors.amberLight,
@@ -1427,8 +1442,8 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                                     const SizedBox(height: 2),
                                     Text(
                                       _selectedSubtype == null
-                                          ? _selectedType!.title
-                                          : '${_selectedType!.title}  ›  ${_selectedSubtype!.title}',
+                                          ? _selectedType!.localizedTitle(i18n.language)
+                                          : '${_selectedType!.localizedTitle(i18n.language)}  ›  ${_selectedSubtype!.localizedTitle(i18n.language)}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
@@ -1456,7 +1471,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                                     backgroundColor: RigColors.bgSurface,
                                     side: const BorderSide(color: RigColors.border),
                                     label: Text(
-                                      sub.title,
+                                      sub.localizedTitle(i18n.language),
                                       style: const TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w600,
@@ -1568,7 +1583,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                             _identifyingAi
                                 ? i18n.aiIdentifyingProgress
                                 : (_isUnpluggedInstrumentInForm
-                                    ? 'AI Prepoznaj model i akustične karakteristike'
+                                    ? i18n.aiIdentifyAcousticBtn
                                     : i18n.aiIdentifyBtn),
                             style: const TextStyle(
                               fontSize: 12.5,
@@ -1595,18 +1610,18 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: RigColors.borderSubtle),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
-                              Icon(
+                              const Icon(
                                 LucideIcons.music,
                                 size: 18,
                                 color: RigColors.amberLight,
                               ),
-                              SizedBox(width: 10),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'Akustični instrument bez elektronike — automatski se dodaju kontrole za Poziciju desne ruke (Otvor vs Kobilica), Tehniku okidanja i Dinamiku (0–10).',
-                                  style: TextStyle(
+                                  i18n.unpluggedInfo,
+                                  style: const TextStyle(
                                     fontSize: 12,
                                     color: RigColors.textSecondary,
                                     height: 1.35,
@@ -1699,18 +1714,19 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
     final stepNumber = _selectedType == null
         ? 1
         : (_selectedSubtype == null ? 2 : 3);
+    final i18n = I18nService.instance;
     final stepTitle = switch (stepNumber) {
       1 => _category == GearCategory.guitar
-          ? 'KORAK 1/3 • IZABERI VRSTU INSTRUMENTA'
+          ? i18n.wizardStep1Guitars
           : (_category == GearCategory.amp
-              ? 'KORAK 1/3 • IZABERI TIP POJAČALA'
-              : 'KORAK 1/3 • IZABERI VRSTU EFEKTA'),
+              ? i18n.wizardStep1Amps
+              : i18n.wizardStep1Pedals),
       2 => _category == GearCategory.guitar
-          ? 'KORAK 2/3 • IZABERI OBLIK / KONFIGURACIJU'
+          ? i18n.wizardStep2Guitars
           : (_category == GearCategory.amp
-              ? 'KORAK 2/3 • IZABERI MARKU / KARAKTER'
-              : 'KORAK 2/3 • IZABERI PODTIP PEDALE'),
-      _ => 'KORAK 3/3 • IZABERI MODEL ILI NO-NAME',
+              ? i18n.wizardStep2Amps
+              : i18n.wizardStep2Pedals),
+      _ => i18n.wizardStep3,
     };
 
     return Container(
@@ -1741,18 +1757,18 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: RigColors.amber.withValues(alpha: 0.5)),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    const Icon(
                       LucideIcons.arrowLeft,
                       size: 14,
                       color: RigColors.amberLight,
                     ),
-                    SizedBox(width: 4),
+                    const SizedBox(width: 4),
                     Text(
-                      'Nazad',
-                      style: TextStyle(
+                      i18n.backBtn,
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: RigColors.amberLight,
@@ -1791,8 +1807,8 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                       Expanded(
                         child: Text(
                           _selectedSubtype == null
-                              ? _selectedType!.title
-                              : '${_selectedType!.title}  ›  ${_selectedSubtype!.title}',
+                              ? _selectedType!.localizedTitle(i18n.language)
+                              : '${_selectedType!.localizedTitle(i18n.language)}  ›  ${_selectedSubtype!.localizedTitle(i18n.language)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1876,7 +1892,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              type.title,
+                              type.localizedTitle(i18n.language),
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
@@ -1885,7 +1901,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              type.subtitle,
+                              type.localizedSubtitle(i18n.language),
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: RigColors.textSecondary,
@@ -1894,7 +1910,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              '${type.subtypes.length} podtipa • $totalModels modela + No-Name',
+                              i18n.subtypesAndModelsCount(type.subtypes.length, totalModels),
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -1956,7 +1972,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              sub.title,
+                              sub.localizedTitle(i18n.language),
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
@@ -1965,7 +1981,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              sub.subtitle,
+                              sub.localizedSubtitle(i18n.language),
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: RigColors.textSecondary,
@@ -1984,7 +2000,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                                 border: Border.all(color: RigColors.borderSubtle),
                               ),
                               child: Text(
-                                '${sub.itemIds.length} modela u katalogu + No-Name opcija',
+                                i18n.modelsInCatalogCount(sub.itemIds.length),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -2046,7 +2062,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'No-Name / Kopija: ${sub.defaultCustomName}',
+                      i18n.noNameCardTitle(sub.localizedCustomName(i18n.language)),
                       style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
@@ -2058,7 +2074,10 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
               ),
               const SizedBox(height: 5),
               Text(
-                'Nema tvog tačnog modela ispod? Dodaj generički "${sub.defaultCustomName}" sa podešenim kontrolama (${sub.defaultKnobsCsv}) ili upiši sopstveni naziv.',
+                i18n.noNameCardSubtitle(
+                  sub.localizedCustomName(i18n.language),
+                  sub.defaultKnobsCsv,
+                ),
                 style: const TextStyle(
                   fontSize: 12,
                   color: RigColors.textSecondary,
@@ -2072,9 +2091,9 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                     child: FilledButton.icon(
                       onPressed: () => _quickAddNoNameFromSubtype(sub),
                       icon: const Icon(LucideIcons.plus, size: 15),
-                      label: const Text(
-                        'Dodaj No-Name',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      label: Text(
+                        i18n.addNoNameBtn,
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
@@ -2089,9 +2108,9 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                         ),
                       ),
                       icon: const Icon(LucideIcons.pencil, size: 14),
-                      label: const Text(
-                        'Upiši naziv / AI',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      label: Text(
+                        i18n.enterNameAiBtn,
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
@@ -2104,7 +2123,9 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
         Padding(
           padding: const EdgeInsets.only(bottom: 8, left: 2),
           child: Text(
-            'POZNATI MODELI (${models.length})',
+            i18n.language == AppLanguage.sr
+                ? 'POZNATI MODELI (${models.length})'
+                : 'KNOWN MODELS (${models.length})',
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
@@ -2141,7 +2162,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             vertical: 6,
           ),
           title: Text(
-            item.fullName,
+            item.localizedFullName(i18n.language),
             style: const TextStyle(
               fontWeight: FontWeight.w700,
               color: RigColors.textPrimary,
@@ -2152,7 +2173,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
             children: [
               const SizedBox(height: 2),
               Text(
-                '${item.subType} • ${item.description}',
+                '${item.localizedSubType(i18n.language)} • ${item.localizedDescription(i18n.language)}',
                 style: const TextStyle(
                   fontSize: 12,
                   color: RigColors.textSecondary,
@@ -2175,18 +2196,19 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
   }
 
   void _saveCustomGear({bool closeSheet = true}) {
+    final i18n = I18nService.instance;
     final enteredName = _nameCtrl.text.trim();
     final enteredBrand = _brandCtrl.text.trim();
 
     // Pametno popunjavanje naziva ako je ostao prazan (npr. nakon izbora šablona)
     final fallbackName = _subTypeCtrl.text.trim().isNotEmpty
         ? _subTypeCtrl.text.trim()
-        : 'Korisnički ${_category.labelSr}';
+        : '${i18n.customLabel} ${_category.label(i18n.language)}';
     final name = enteredName.isNotEmpty ? enteredName : fallbackName;
     final brand = enteredBrand.isNotEmpty ? enteredBrand : 'Custom';
 
     final subType = _subTypeCtrl.text.trim().isEmpty
-        ? _category.labelSr
+        ? _category.label(i18n.language)
         : _subTypeCtrl.text.trim();
 
     List<GearControlSpec> controls;
@@ -2209,16 +2231,23 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
       final lowerSub = subType.toLowerCase();
       final isUnpluggedAcousticOrClassicalOrUke =
           (lowerSub.contains('akustičn') ||
+              lowerSub.contains('acoustic') ||
               lowerSub.contains('klasičn') ||
-              lowerSub.contains('ukulele')) &&
+              lowerSub.contains('classical') ||
+              lowerSub.contains('najlon') ||
+              lowerSub.contains('nylon') ||
+              lowerSub.contains('ukulele') ||
+              lowerSub.contains('uke')) &&
           !lowerSub.contains('ozvučen') &&
+          !lowerSub.contains('electro') &&
           !lowerSub.contains('eq') &&
           !lowerSub.contains('piezo');
       final isElectroAcousticOrUke =
           lowerSub.contains('ozvučen') ||
+          lowerSub.contains('electro') ||
           lowerSub.contains('piezo') ||
-          (lowerSub.contains('ukulele') && lowerSub.contains('eq'));
-      final isBassGuitar = lowerSub.contains('bas');
+          ((lowerSub.contains('ukulele') || lowerSub.contains('uke')) && lowerSub.contains('eq'));
+      final isBassGuitar = lowerSub.contains('bas') || lowerSub.contains('bass');
 
       final knobLabels = _customKnobsCtrl.text
           .split(',')

@@ -173,6 +173,12 @@ class ControlSetting {
   /// Tekstualna vrednost za selektore i prekidače (npr. "Bridge (Poz. 1)", "Crunch", "On").
   final String selectedOption;
 
+  String localizedLabel(AppLanguage lang) =>
+      I18nService.instance.localizeControlLabel(label, lang);
+
+  String localizedSelectedOption(AppLanguage lang) =>
+      I18nService.instance.localizeControlOption(selectedOption, lang);
+
   Map<String, dynamic> toJson() => {
         'controlId': controlId,
         'label': label,
@@ -218,6 +224,12 @@ class GearSetup {
   final bool isActive;
   final SignalPlacement placement;
   final String tip;
+
+  String localizedSubType(AppLanguage lang) =>
+      I18nService.instance.localizeSubType(subType, lang);
+
+  String localizedGearName(AppLanguage lang) =>
+      I18nService.instance.localizeGearName(gearName, lang);
 
   Map<String, dynamic> toJson() => {
         'gearId': gearId,
