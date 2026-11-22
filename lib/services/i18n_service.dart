@@ -314,6 +314,36 @@ class I18nService {
     }
   }
 
+  String get searchSavedPresetsPlaceholder {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Search saved presets (song, artist, gear)...';
+      case AppLanguage.de:
+        return 'Gespeicherte Presets suchen (Song, Künstler, Equipment)...';
+      case AppLanguage.fr:
+        return 'Rechercher un preset (morceau, artiste, matériel)...';
+      case AppLanguage.es:
+        return 'Buscar ajustes guardados (canción, artista, equipo)...';
+      case AppLanguage.sr:
+        return 'Pretraži sačuvane tonove (pesma, izvođač, oprema)...';
+    }
+  }
+
+  String get noMatchingSavedPresets {
+    switch (language) {
+      case AppLanguage.en:
+        return 'No saved presets match your search.';
+      case AppLanguage.de:
+        return 'Keine gespeicherten Presets entsprechen deiner Suche.';
+      case AppLanguage.fr:
+        return 'Aucun préréglage ne correspond à votre recherche.';
+      case AppLanguage.es:
+        return 'Ningún ajuste guardado coincide con tu búsqueda.';
+      case AppLanguage.sr:
+        return 'Nijedan sačuvani ton ne odgovara pretrazi.';
+    }
+  }
+
   String get presetSavedNotification {
     switch (language) {
       case AppLanguage.en:

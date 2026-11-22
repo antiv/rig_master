@@ -17,7 +17,7 @@ const String _matePatEnv = String.fromEnvironment('MATE_PAT');
 const String _mateTokenEnv = String.fromEnvironment('MATE_TOKEN');
 const String _mateAgentNameEnv = String.fromEnvironment(
   'MATE_AGENT_NAME',
-  defaultValue: 'rig_master_agent',
+  defaultValue: 'rig_master_agent_v2',
 );
 
 const String _apiKeyAndroid = String.fromEnvironment('GEMINI_API_KEY_ANDROID');
@@ -38,7 +38,7 @@ String get _activeMateBaseUrl {
 }
 
 String get _activeMateAgent =>
-    _mateAgentNameEnv.trim().isEmpty ? 'rig_master_agent' : _mateAgentNameEnv.trim();
+    _mateAgentNameEnv.trim().isEmpty ? 'rig_master_agent_v2' : _mateAgentNameEnv.trim();
 
 String get _activeGeminiApiKey {
   if (!kIsWeb) {
@@ -175,10 +175,9 @@ class ToneEngineService {
   }
 
   /// Jedinstveni poziv ka aktivnom LLM-u po prioritetu:
-  /// 1) MATE (`/v1/chat/completions`) -> 2) Gemini (`gemini-flash-latest`) -> null (lokalni fallback)
+  /// 1) MATE (`/v1/chat/completions`, `rig_master_agent_v2`) -> 2) Gemini (`gemini-flash-latest`) -> null (lokalni fallback)
   Future<({Map<String, dynamic> data, String provider})?> _callLlmStructured({
     required String prompt,
-    required Map<String, dynamic> schema,
   }) async {
     // 1. Prvi prioritet: MATE platforma (ako je podešen MATE_PAT ili MATE_TOKEN)
     final mateToken = _activeMateToken;
@@ -187,7 +186,6 @@ class ToneEngineService {
         final parsed = await _callMateEndpoint(
           token: mateToken,
           prompt: prompt,
-          schema: schema,
         );
         if (parsed != null) {
           return (data: parsed, provider: 'MATE AI');
@@ -204,7 +202,6 @@ class ToneEngineService {
         final parsed = await _callGeminiEndpoint(
           apiKey: geminiKey,
           prompt: prompt,
-          schema: schema,
         );
         if (parsed != null) {
           return (data: parsed, provider: 'Gemini AI');
@@ -220,7 +217,6 @@ class ToneEngineService {
   Future<Map<String, dynamic>?> _callMateEndpoint({
     required String token,
     required String prompt,
-    required Map<String, dynamic> schema,
   }) async {
     final dio = Dio(
       BaseOptions(
@@ -232,14 +228,7 @@ class ToneEngineService {
 
     // Jedinstveni session prefix sprečava mešanje sesija na MATE ADK serveru
     final sessionTag = '[session: rig_${DateTime.now().microsecondsSinceEpoch}]';
-    final fullContent = '''
-$sessionTag
-$prompt
-
-OBAVEZAN FORMAT ODGOVORA:
-Vrati ISKLJUČIVO validan JSON objekat (bez markdown ```json blokova i bez dodatnog teksta) koji striktno prati sledeću JSON šemu:
-${jsonEncode(schema)}
-''';
+    final fullContent = '$sessionTag\n$prompt';
 
     final response = await dio.post<Map<String, dynamic>>(
       '$_activeMateBaseUrl/v1/chat/completions',
@@ -270,7 +259,6 @@ ${jsonEncode(schema)}
   Future<Map<String, dynamic>?> _callGeminiEndpoint({
     required String apiKey,
     required String prompt,
-    required Map<String, dynamic> schema,
   }) async {
     final dio = Dio(
       BaseOptions(
@@ -296,6 +284,11 @@ ${jsonEncode(schema)}
       queryParameters: {'key': apiKey},
       options: Options(headers: headers),
       data: {
+        'systemInstruction': {
+          'parts': [
+            {'text': _v2AgentInstruction},
+          ],
+        },
         'contents': [
           {
             'parts': [
@@ -305,7 +298,6 @@ ${jsonEncode(schema)}
         ],
         'generationConfig': {
           'responseMimeType': 'application/json',
-          'responseSchema': schema,
         },
       },
     );
@@ -338,6 +330,37 @@ ${jsonEncode(schema)}
     return decoded is Map<String, dynamic> ? decoded : null;
   }
 
+  /// Serializes user gear into a token-efficient manifest for the LLM
+  /// (strips localized descriptions, redundant categories, and default min/max).
+  @visibleForTesting
+  static Map<String, dynamic> buildCompactGearManifest({
+    required List<GearItem> guitars,
+    required List<GearItem> amps,
+    required List<GearItem> pedals,
+  }) {
+    return {
+      'guitars': guitars.map(_serializeGearCompact).toList(),
+      'amps': amps.map(_serializeGearCompact).toList(),
+      'pedals': pedals.map(_serializeGearCompact).toList(),
+    };
+  }
+
+  static Map<String, dynamic> _serializeGearCompact(GearItem item) => {
+        'id': item.id,
+        'name': item.fullName,
+        'sub': item.subType,
+        'ctrl': item.controls.map(_serializeControlCompact).toList(),
+      };
+
+  static String _serializeControlCompact(GearControlSpec c) {
+    if (c.type == ControlType.knob) {
+      return c.id.toLowerCase() == c.label.toLowerCase()
+          ? c.id
+          : '${c.id}:${c.label}';
+    }
+    return '${c.id}:${c.label}[${c.options.join('|')}]';
+  }
+
   Future<SongRigPreset?> _generateWithLlmCascade({
     required String songQuery,
     required List<GearItem> guitars,
@@ -346,61 +369,155 @@ ${jsonEncode(schema)}
     required PlayingEnvironment environment,
     required AppLanguage language,
   }) async {
-    final gearManifest = {
-      'guitars': guitars.map((g) => g.toJson()).toList(),
-      'amps': amps.map((a) => a.toJson()).toList(),
-      'pedals': pedals.map((p) => p.toJson()).toList(),
-    };
-
-    final langRule = switch (language) {
-      AppLanguage.en =>
-        'Write all descriptions (whyThisGear, gainStagingStrategy, playingTips, section names, and tips) in clear, professional English.',
-      AppLanguage.de =>
-        'Schreibe alle Beschreibungen (whyThisGear, gainStagingStrategy, playingTips, Sektionsnamen und Tipps) auf professionellem Deutsch.',
-      AppLanguage.fr =>
-        'Rédigez toutes les descriptions (whyThisGear, gainStagingStrategy, playingTips, noms de sections et conseils) en français professionnel.',
-      AppLanguage.es =>
-        'Escribe todas las descripciones (whyThisGear, gainStagingStrategy, playingTips, nombres de sección y consejos) en español claro y profesional.',
-      AppLanguage.sr =>
-        'Sve opise (whyThisGear, gainStagingStrategy, playingTips, description, tip) piši na jasnom srpskom jeziku (latinica).',
-    };
+    final gearManifest = buildCompactGearManifest(
+      guitars: guitars,
+      amps: amps,
+      pedals: pedals,
+    );
 
     final prompt = '''
-Ti si vrhunski gitarski tehničar i studijski inženjer zvuka.
-Korisnik želi da odsvira pesmu / dobije zvuk: "$songQuery".
-Režim glasnoće i okruženje u kom korisnik svira: "${environment.fullTitleSr}" (${environment.acousticGuideSr}).
+TASK: PRESET
+song: "$songQuery"
+env: ${environment.name}
+lang: ${language.name}
+gear: ${jsonEncode(gearManifest)}''';
 
-Korisnik poseduje ISKLJUČIVO sledeću opremu (JSON sa tačnim fizičkim kontrolama svakog uređaja):
-${jsonEncode(gearManifest)}
-
-OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
-1. Izaberi NAJBOLJU gitaru i NAJBOLJE pojačalo iz korisnikove liste za ovu pesmu, kao i odgovarajuće pedale.
-2. Za svaku izabranu opremu koristi ISKLJUČIVO njene stvarne kontrole (`controls` lista tog uređaja):
-   - Za `knob` tip kontrole: daj `numericValue` od 0.0 do 10.0 (korak 0.5).
-   - Za `selector` ili `switchToggle` tip kontrole: u `selectedOption` upiši jednu od ponuđenih opcija iz `options` tog uređaja.
-   - Ako gitara poseduje `Coil-Split` / `Coil Tap` (Push/Pull) kontrolu (npr. Kramer Assault FR, PRS Custom 24), aktivno je koristi: za čiste (Clean/Arpeggio), funk, blues ili Strat-stil deonice izaberi `Single-Coil` (izvučen pot), a za čvrst rock/metal rif i masni solo izaberi `Humbucker` (uvučen pot).
-3. INTERAKCIJA POJAČALA I DRAJV PEDALA (Gain-Staging):
-   - Ako izabrano pojačalo ima sopstveni Crunch / Lead / High-Gain / Brown kanal (npr. Boss Katana, Marshall DSL/JCM800, Mesa, Peavey 6505, Orange, Blackstar), glavni ritam drajv pravi na pojačalu, a Overdrive pedalu (npr. Tube Screamer TS9, SD-1, Klon) koristi kao TIGHT CLEAN BOOST ispred pojačala (`Drive: 1.0–2.5`, `Level: 8.0–9.5`, `Tone: 6.0–7.0`) za zatezanje basova i solo fokus.
-   - Ako izabrano pojačalo NEMA high-gain kanal (npr. Fender Twin Reverb, Blues Junior), drži pojačalo na Clean / Edge-of-Breakup, a glavnu distorziju/fuz dobij iz Distortion/Fuzz/Overdrive pedale (`Distortion/Drive/Sustain: 6.5–8.5`).
-   - Vremenske efekte (Delay, Reverb) stavi u `fxLoop` ako pojačalo koristi svoj drajv, ili u `frontOfAmp` ako je pojačalo čisto.
-4. PRILAGOĐAVANJE REŽIMU GLASNOĆE ("${environment.shortLabelSr}"):
-   - Za "Soba (Tiho)": postavi niži Master Volume (npr. 2.5–4.0) i ako pojačalo ima Power Control/Attenuator (npr. Boss Katana) izaberi `0.5W`. Blago kompenzuj Bass i Treble za tiho slušanje.
-   - Za "Bina / Bend": postavi viši Master Volume (6.5–8.0) i `50W` ili `100W`, pojačaj srednje tonove (`Middle: 6.5–8.0`), blago spusti Gain za bolju definiciju i smanji Bass da se ne sudara sa basistom.
-   - Za "Slušalice / Studio": postavi umeren Presence/Treble (4.5–5.5) da ne para uši na slušalicama i obogati prostornu sliku (Delay/Reverb).
-5. Kreiraj 3 sekcije pesme (npr. "Clean / Uvod", "Ritam / Riff", "Lead / Solo") prilagođene konkretnoj pesmi.
-6. Odredi tačan ili preporučeni tempo numere u BPM (`tempoBpm`, ceo broj između 40 i 240) i takt (`timeSignature`, npr. "4/4", "3/4", "6/8", "12/8"), kao i odgovarajući štim (`tuning`) za izabrani instrument.
-7. $langRule
-''';
-
-    final llmResult = await _callLlmStructured(
-      prompt: prompt,
-      schema: _geminiResponseSchema,
-    );
+    final llmResult = await _callLlmStructured(prompt: prompt);
     if (llmResult == null) return null;
 
-    final parsed = llmResult.data;
+    return parseLlmPresetResponse(
+      parsed: llmResult.data,
+      songQuery: songQuery,
+      guitars: guitars,
+      amps: amps,
+      pedals: pedals,
+      environment: environment,
+      provider: llmResult.provider,
+    );
+  }
+
+  /// Parses and hydrates either the compact v2 LLM payload (`guitar`/`amp`/`pedals`
+  /// with `settings` map) or the legacy full schema (`guitarSetup`/`ampSetup`/`pedalSetups`).
+  @visibleForTesting
+  static SongRigPreset? parseLlmPresetResponse({
+    required Map<String, dynamic> parsed,
+    required String songQuery,
+    required List<GearItem> guitars,
+    required List<GearItem> amps,
+    required List<GearItem> pedals,
+    required PlayingEnvironment environment,
+    required String provider,
+  }) {
     final sectionsRaw = parsed['sections'] as List<dynamic>? ?? const [];
     if (sectionsRaw.isEmpty) return null;
+
+    final guitarById = {for (final g in guitars) g.id: g};
+    final ampById = {for (final a in amps) a.id: a};
+    final pedalById = {for (final p in pedals) p.id: p};
+
+    final parsedSections = <SongSectionPreset>[];
+    final usedPedalsRef = <String, GearSetup>{};
+    final previousSettingsByGearId = <String, List<ControlSetting>>{};
+    GearItem? lastGuitar;
+    GearItem? lastAmp;
+
+    for (final rawSec in sectionsRaw) {
+      if (rawSec is! Map<String, dynamic>) continue;
+      final guitarNode = (rawSec['guitar'] ?? rawSec['guitarSetup'])
+          as Map<String, dynamic>?;
+      final ampNode =
+          (rawSec['amp'] ?? rawSec['ampSetup']) as Map<String, dynamic>?;
+      final pedalsRaw =
+          (rawSec['pedals'] ?? rawSec['pedalSetups']) as List<dynamic>? ??
+              const [];
+
+      final guitarSetup = _hydrateGearSetup(
+        node: guitarNode,
+        gearById: guitarById,
+        fallbackGear: lastGuitar ?? guitars.first,
+        defaultCategory: GearCategory.guitar,
+        defaultPlacement: SignalPlacement.guitar,
+        previousSettingsByGearId: previousSettingsByGearId,
+      );
+      if (guitarSetup != null) {
+        lastGuitar = guitarById[guitarSetup.gearId] ?? lastGuitar;
+        previousSettingsByGearId[guitarSetup.gearId] = guitarSetup.settings;
+      }
+
+      final ampSetup = _hydrateGearSetup(
+        node: ampNode,
+        gearById: ampById,
+        fallbackGear: lastAmp ?? amps.first,
+        defaultCategory: GearCategory.amp,
+        defaultPlacement: SignalPlacement.amp,
+        previousSettingsByGearId: previousSettingsByGearId,
+      );
+      if (ampSetup != null) {
+        lastAmp = ampById[ampSetup.gearId] ?? lastAmp;
+        previousSettingsByGearId[ampSetup.gearId] = ampSetup.settings;
+      }
+
+      final pedalSetups = <GearSetup>[];
+      for (final rawPedal in pedalsRaw) {
+        if (rawPedal is! Map<String, dynamic>) continue;
+        final hydrated = _hydrateGearSetup(
+          node: rawPedal,
+          gearById: pedalById,
+          fallbackGear: null,
+          defaultCategory: GearCategory.pedal,
+          defaultPlacement: SignalPlacement.frontOfAmp,
+          previousSettingsByGearId: previousSettingsByGearId,
+        );
+        if (hydrated != null) {
+          pedalSetups.add(hydrated);
+          if (hydrated.isActive) {
+            previousSettingsByGearId[hydrated.gearId] = hydrated.settings;
+            usedPedalsRef.putIfAbsent(hydrated.gearId, () => hydrated);
+          }
+        }
+      }
+
+      parsedSections.add(
+        SongSectionPreset(
+          sectionName: rawSec['sectionName'] as String? ?? 'Main Tone',
+          description: rawSec['description'] as String? ?? '',
+          guitarSetup: guitarSetup ??
+              _defaultBypassOrSetup(guitars.first, SignalPlacement.guitar, true),
+          ampSetup: ampSetup ??
+              _defaultBypassOrSetup(amps.first, SignalPlacement.amp, true),
+          pedalSetups: pedalSetups,
+        ),
+      );
+    }
+
+    if (parsedSections.isEmpty) return null;
+
+    // Ensure any pedal used in at least one section shows as BYPASS in other sections.
+    final normalizedSections = parsedSections.map((section) {
+      if (usedPedalsRef.isEmpty) return section;
+      final presentIds = section.pedalSetups.map((p) => p.gearId).toSet();
+      final missingBypass = <GearSetup>[
+        for (final entry in usedPedalsRef.entries)
+          if (!presentIds.contains(entry.key))
+            GearSetup(
+              gearId: entry.value.gearId,
+              gearName: entry.value.gearName,
+              category: GearCategory.pedal,
+              subType: entry.value.subType,
+              settings: entry.value.settings,
+              isActive: false,
+              placement: entry.value.placement,
+            ),
+      ];
+      if (missingBypass.isEmpty) return section;
+      return SongSectionPreset(
+        sectionName: section.sectionName,
+        description: section.description,
+        guitarSetup: section.guitarSetup,
+        ampSetup: section.ampSetup,
+        pedalSetups: [...section.pedalSetups, ...missingBypass],
+      );
+    }).toList();
 
     final parsedTitle = parsed['songTitle'] as String? ?? songQuery;
     final parsedArtist = parsed['artist'] as String? ?? '';
@@ -418,6 +535,20 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
     final timeSignature =
         rawMeter.isNotEmpty ? rawMeter : inferredTempo.timeSignature;
 
+    final rawSignalChain = (parsed['signalChain'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .where((e) => e.trim().isNotEmpty)
+            .toList() ??
+        const <String>[];
+
+    final signalChain = rawSignalChain.isNotEmpty
+        ? rawSignalChain
+        : _buildSignalChainFromSections(
+            guitarName: normalizedSections.first.guitarSetup.gearName,
+            ampName: normalizedSections.first.ampSetup.gearName,
+            usedPedals: usedPedalsRef.values.toList(),
+          );
+
     return SongRigPreset(
       id: 'preset_${DateTime.now().millisecondsSinceEpoch}',
       songTitle: parsedTitle,
@@ -429,18 +560,225 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
       whyThisGear: parsed['whyThisGear'] as String? ?? '',
       gainStagingStrategy: parsed['gainStagingStrategy'] as String? ?? '',
       playingTips: parsed['playingTips'] as String? ?? '',
-      signalChain: (parsed['signalChain'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const [],
-      sections: sectionsRaw
-          .map((s) => SongSectionPreset.fromJson(s as Map<String, dynamic>))
-          .toList(),
+      signalChain: signalChain,
+      sections: normalizedSections,
       createdAt: DateTime.now(),
       playingEnvironment: environment,
       isAiGenerated: true,
-      aiProvider: llmResult.provider,
+      aiProvider: provider,
     );
+  }
+
+  static List<String> _buildSignalChainFromSections({
+    required String guitarName,
+    required String ampName,
+    required List<GearSetup> usedPedals,
+  }) {
+    final front = usedPedals
+        .where((p) => p.placement != SignalPlacement.fxLoop)
+        .map((p) => p.gearName);
+    final loop = usedPedals
+        .where((p) => p.placement == SignalPlacement.fxLoop)
+        .map((p) => '${p.gearName} (FX Loop)');
+    return <String>[
+      guitarName,
+      ...front,
+      '$ampName (Input)',
+      ...loop,
+    ];
+  }
+
+  static GearSetup _defaultBypassOrSetup(
+    GearItem item,
+    SignalPlacement placement,
+    bool isActive,
+  ) {
+    return GearSetup(
+      gearId: item.id,
+      gearName: item.fullName,
+      category: item.category,
+      subType: item.subType,
+      isActive: isActive,
+      placement: placement,
+      settings: item.controls.map((c) {
+        if (c.type == ControlType.knob) {
+          return ControlSetting(
+            controlId: c.id,
+            label: c.label,
+            type: c.type,
+            numericValue: 5.0,
+          );
+        }
+        return ControlSetting(
+          controlId: c.id,
+          label: c.label,
+          type: c.type,
+          selectedOption: c.options.isNotEmpty ? c.options.first : '',
+        );
+      }).toList(),
+    );
+  }
+
+  static GearSetup? _hydrateGearSetup({
+    required Map<String, dynamic>? node,
+    required Map<String, GearItem> gearById,
+    required GearItem? fallbackGear,
+    required GearCategory defaultCategory,
+    required SignalPlacement defaultPlacement,
+    required Map<String, List<ControlSetting>> previousSettingsByGearId,
+  }) {
+    if (node == null) return null;
+
+    final rawId = (node['id'] ?? node['gearId'] ?? '') as String;
+    GearItem? gear = gearById[rawId];
+    if (gear == null && rawId.isNotEmpty) {
+      final lower = rawId.toLowerCase();
+      for (final candidate in gearById.values) {
+        if (candidate.id.toLowerCase() == lower ||
+            candidate.fullName.toLowerCase() == lower) {
+          gear = candidate;
+          break;
+        }
+      }
+    }
+    gear ??= fallbackGear;
+    if (gear == null) {
+      if (node['settings'] is List<dynamic> && node.containsKey('gearName')) {
+        return GearSetup.fromJson(node);
+      }
+      return null;
+    }
+
+    final placementStr = node['placement'] as String? ?? '';
+    final placement = SignalPlacement.values.firstWhere(
+      (e) => e.name == placementStr,
+      orElse: () => defaultPlacement,
+    );
+
+    final prevSettings = previousSettingsByGearId[gear.id];
+    final rawSettings = node['settings'];
+    final List<ControlSetting> hydratedSettings;
+    if (rawSettings is Map<String, dynamic>) {
+      hydratedSettings = _hydrateSettingsMap(
+        gear,
+        rawSettings,
+        previousSettings: prevSettings,
+      );
+    } else if (rawSettings is List<dynamic>) {
+      if (gear.controls.isNotEmpty) {
+        final mapFromList = <String, dynamic>{};
+        for (final entry in rawSettings.whereType<Map<String, dynamic>>()) {
+          final key = (entry['controlId'] ?? entry['label'] ?? '') as String;
+          if (key.isEmpty) continue;
+          if (entry.containsKey('numericValue') && entry['numericValue'] != null) {
+            mapFromList[key] = entry['numericValue'];
+          } else if (entry.containsKey('selectedOption') &&
+              (entry['selectedOption'] as String?)?.isNotEmpty == true) {
+            mapFromList[key] = entry['selectedOption'];
+          }
+        }
+        hydratedSettings = _hydrateSettingsMap(
+          gear,
+          mapFromList,
+          previousSettings: prevSettings,
+        );
+      } else {
+        hydratedSettings = rawSettings
+            .whereType<Map<String, dynamic>>()
+            .map(ControlSetting.fromJson)
+            .toList();
+      }
+    } else {
+      hydratedSettings = prevSettings ??
+          _defaultBypassOrSetup(gear, placement, true).settings;
+    }
+
+    return GearSetup(
+      gearId: gear.id,
+      gearName: gear.fullName,
+      category: defaultCategory,
+      subType: gear.subType,
+      settings: hydratedSettings,
+      isActive: node['isActive'] as bool? ?? true,
+      placement: placement,
+      tip: node['tip'] as String? ?? '',
+    );
+  }
+
+  static List<ControlSetting> _hydrateSettingsMap(
+    GearItem gear,
+    Map<String, dynamic> rawMap, {
+    List<ControlSetting>? previousSettings,
+  }) {
+    final lowerKeyMap = <String, dynamic>{
+      for (final e in rawMap.entries) e.key.toLowerCase(): e.value,
+    };
+    final prevById = <String, ControlSetting>{
+      if (previousSettings != null)
+        for (final s in previousSettings) s.controlId: s,
+    };
+
+    return gear.controls.map((ctrl) {
+      dynamic rawVal = rawMap[ctrl.id] ??
+          lowerKeyMap[ctrl.id.toLowerCase()] ??
+          rawMap[ctrl.label] ??
+          lowerKeyMap[ctrl.label.toLowerCase()];
+      if (rawVal == null) {
+        final idPrefix = '${ctrl.id.toLowerCase()}:';
+        for (final entry in lowerKeyMap.entries) {
+          if (entry.key.startsWith(idPrefix)) {
+            rawVal = entry.value;
+            break;
+          }
+        }
+      }
+
+      if (rawVal == null && prevById.containsKey(ctrl.id)) {
+        return prevById[ctrl.id]!;
+      }
+
+      if (ctrl.type == ControlType.knob) {
+        double numeric = 5.0;
+        if (rawVal is num) {
+          numeric = rawVal.toDouble();
+        } else if (rawVal is String) {
+          numeric = double.tryParse(rawVal) ?? 5.0;
+        }
+        return ControlSetting(
+          controlId: ctrl.id,
+          label: ctrl.label,
+          type: ctrl.type,
+          numericValue: numeric.clamp(0.0, 10.0),
+        );
+      }
+
+      final strVal = rawVal?.toString().trim() ?? '';
+      var matchedOption = strVal;
+      if (ctrl.options.isNotEmpty) {
+        final exact = ctrl.options.where(
+          (o) => o.toLowerCase() == strVal.toLowerCase(),
+        );
+        if (exact.isNotEmpty) {
+          matchedOption = exact.first;
+        } else if (strVal.isNotEmpty) {
+          final partial = ctrl.options.where(
+            (o) =>
+                o.toLowerCase().contains(strVal.toLowerCase()) ||
+                strVal.toLowerCase().contains(o.toLowerCase()),
+          );
+          matchedOption = partial.isNotEmpty ? partial.first : ctrl.options.first;
+        } else {
+          matchedOption = ctrl.options.first;
+        }
+      }
+
+      return ControlSetting(
+        controlId: ctrl.id,
+        label: ctrl.label,
+        type: ctrl.type,
+        selectedOption: matchedOption,
+      );
+    }).toList();
   }
 
   /// Deterministički generator tona koji mapira karakteristike pesme/žanra,
@@ -1506,39 +1844,20 @@ OBAVEZNA PRAVILA ZA GAIN-STAGING I AKUSTIKU:
 
     final contextInfo = [
       if (wizardTypeTitle != null && wizardTypeTitle.isNotEmpty)
-        'Izabrana vrsta u čarobnjaku: "$wizardTypeTitle" (id: $wizardTypeId)',
+        'type="$wizardTypeTitle" ($wizardTypeId)',
       if (wizardSubtypeTitle != null && wizardSubtypeTitle.isNotEmpty)
-        'Izabrani podtip u čarobnjaku: "$wizardSubtypeTitle" (id: $wizardSubtypeId)',
+        'subtype="$wizardSubtypeTitle" ($wizardSubtypeId)',
       if (subTypeHint != null && subTypeHint.trim().isNotEmpty)
-        'Trenutni tip u formi: "${subTypeHint.trim()}"',
-    ].join('\n');
+        'currentType="${subTypeHint.trim()}"',
+    ].join('; ');
 
-    final llmResult = await _callLlmStructured(
-      prompt: '''
-Ti si vrhunski stručnjak za muzičke instrumente (klasične, akustične, ozvučene akustične, električne i bas gitare, ukulele), pojačala i efekt pedale.
-Korisnik unosi komad opreme u kategoriji "${category.labelSr}": "$trimmed".
-${contextInfo.isNotEmpty ? '\nKONTEKST KOJI JE KORISNIK VEĆ IZABRAO:\n$contextInfo\n' : ''}
-STRIKTNA PRAVILA PROTIV HALUCINACIJA (OBAVEZNO POŠTUJ):
-1. Ako je instrument KLASIČNA GITARA bez elektronike (npr. Musima Classic / Euro Classic, Yamaha C40/CG, Alhambra, Córdoba C5, Hora, Admira, Kremona, Hohner HC06) ili je u kontekstu izabrana klasična/akustična gitara bez ozvuke:
-   - ZABRANJENO je izmišljati magnete (Humbucker, Single-Coil, P-90), Coil-Split ili elektronske potenciometre (Volume, Tone)!
-   - `subType` MORA biti "Klasična gitara (Najlonske žice)" (za klasičnu) ili "Akustična gitara (Dreadnought)" / "Akustična gitara (Concert / OM)" (za akustičnu sa čeličnim žicama).
-   - `controls` za neozvučenu klasičnu/akustičnu gitaru i ukulele MORAJU biti isključivo akustični parametri sviranja:
-     * `id: "picking_pos"`, `label: "Pozicija desne ruke (Otvor vs Kobilica)"`, `type: "selector"`, `options: ["Dolce / Tasto (Iznad vrata - toplo)", "Normale (Iznad otvora - balansirano)", "Ponticello (Blizu kobilice - oštro)"]`
-     * `id: "attack_style"`, `label: "Tehnika okidanja (Prsti / Nokti)"`, `type: "selector"`, `options: ["Apoyando (Pun solo udarac)", "Tirando (Slobodni prsti - arpeđo)", "Strumming (Ritam / Akordi)"]`
-     * `id: "dynamics"`, `label: "Dinamika / Projekcija (0-10)"`, `type: "knob"`
-2. Ako je instrument OZVUČENA AKUSTIČNA ili OZVUČENA KLASIČNA gitara (samo kada model stvarno ima preamp/piezo, npr. CE, SCE, NTX, NCX, APX, Stage, EQ) ili je korisnik izabrao ozvučenu kategoriju:
-   - ZABRANJENO je stavljati Humbucker / Single-Coil preklopnike ili Coil-Split!
-   - `subType` je "Ozvučena akustična (Piezo + Preamp EQ)" ili "Ozvučena klasična gitara (Piezo + EQ)".
-   - `controls` su kontrole ugrađenog predpojačala (`Preamp Volume`, `Bass`, `Middle`, `Treble`).
-3. Ako je instrument BAS GITARA (Precision, Jazz Bass, StingRay, Ibanez SR, Yamaha BB...):
-   - `subType` mora počinjati sa "Bas gitara (...)".
-   - Navedi stvarne bas kontrole (`Master Volume`, `Master Tone`, `Pickup Blend` ili aktivni EQ), bez gitarskih 5-way preklopnika.
-4. Samo za ELEKTRIČNE GITARE navedi tačnu konfiguraciju magneta (`Single-Coil (SSS)`, `HSS`, `Dual Humbucker (HH)`, `HH + Push/Pull Coil-Split`), preklopnik magneta i stvarne fizičke potenciometre tog modela.
-5. Za pojačala i pedale navedi tačan `subType` i stvarne fizičke kontrole na tom modelu.
-6. Napiši kratak, tačan `description` na srpskom jeziku (latinica, 1 rečenica).
-''',
-      schema: _geminiGearIdentifySchema,
-    );
+    final prompt = '''
+TASK: IDENTIFY
+category: ${category.name}
+query: "$trimmed"
+${contextInfo.isNotEmpty ? 'hints: $contextInfo\n' : ''}lang: ${I18nService.instance.language.name}''';
+
+    final llmResult = await _callLlmStructured(prompt: prompt);
 
     if (llmResult != null) {
       final parsed = llmResult.data;
@@ -1982,107 +2301,28 @@ class _SongProfile {
   final String section3Desc;
 }
 
-const Map<String, dynamic> _geminiResponseSchema = {
-  'type': 'OBJECT',
-  'properties': {
-    'songTitle': {'type': 'STRING'},
-    'artist': {'type': 'STRING'},
-    'genreOrVibe': {'type': 'STRING'},
-    'tuning': {'type': 'STRING'},
-    'tempoBpm': {'type': 'INTEGER'},
-    'timeSignature': {'type': 'STRING'},
-    'whyThisGear': {'type': 'STRING'},
-    'gainStagingStrategy': {'type': 'STRING'},
-    'playingTips': {'type': 'STRING'},
-    'signalChain': {
-      'type': 'ARRAY',
-      'items': {'type': 'STRING'},
-    },
-    'sections': {
-      'type': 'ARRAY',
-      'items': {
-        'type': 'OBJECT',
-        'properties': {
-          'sectionName': {'type': 'STRING'},
-          'description': {'type': 'STRING'},
-          'guitarSetup': _gearSetupSchema,
-          'ampSetup': _gearSetupSchema,
-          'pedalSetups': {
-            'type': 'ARRAY',
-            'items': _gearSetupSchema,
-          },
-        },
-        'required': ['sectionName', 'description', 'guitarSetup', 'ampSetup'],
-      },
-    },
-  },
-  'required': [
-    'songTitle',
-    'artist',
-    'genreOrVibe',
-    'tuning',
-    'whyThisGear',
-    'gainStagingStrategy',
-    'playingTips',
-    'signalChain',
-    'sections',
-  ],
-};
+const String _v2AgentInstruction = '''
+You are an expert guitar technician, boutique amplifier builder, and studio audio engineer.
+Return ONLY a single compact, minified single-line JSON object (no markdown fences, no indentation, no newlines, no preamble, no trailing text).
 
-const Map<String, dynamic> _gearSetupSchema = {
-  'type': 'OBJECT',
-  'properties': {
-    'gearId': {'type': 'STRING'},
-    'gearName': {'type': 'STRING'},
-    'category': {'type': 'STRING'},
-    'subType': {'type': 'STRING'},
-    'isActive': {'type': 'BOOLEAN'},
-    'placement': {'type': 'STRING'},
-    'tip': {'type': 'STRING'},
-    'settings': {
-      'type': 'ARRAY',
-      'items': {
-        'type': 'OBJECT',
-        'properties': {
-          'controlId': {'type': 'STRING'},
-          'label': {'type': 'STRING'},
-          'type': {'type': 'STRING'},
-          'numericValue': {'type': 'NUMBER'},
-          'selectedOption': {'type': 'STRING'},
-        },
-        'required': ['controlId', 'label', 'type'],
-      },
-    },
-  },
-  'required': ['gearId', 'gearName', 'category', 'settings'],
-};
+# TASK: PRESET
+Given song query, playing environment (`bedroom` | `stageBand` | `studioHeadphones`), output language (`en` | `sr` | `de` | `fr` | `es`), and compact gear manifest (`guitars`, `amps`, `pedals`, where controls are `id` or `id:Label` for 0-10 knobs and `id:Label[opt1|opt2]` for selectors/switches):
+1. Select the best guitar, amp, and pedals ONLY from the provided manifest.
+2. In `settings`, map ONLY valid `controlId` keys from that item's controls: numbers 0.0-10.0 (step 0.5) for knobs, or an exact option string from `[...]` for selectors/switches. Actively use `coil_split` when available (`Single-Coil` for clean/funk/blues, `Humbucker` for rock/metal).
+3. Gain staging: On channel-switching/high-gain/modeling amps, get rhythm drive from the amp preamp and use overdrive pedals as a tight clean boost in front (`drive` 1.0-2.5, `level` 8.0-9.5); put delay/reverb in `fxLoop` (`placement:"fxLoop"`). On clean pedal-platform amps, get drive from distortion/fuzz/OD pedals and put all pedals `frontOfAmp`.
+4. Environment: `bedroom` -> low Master (2.5-4.0), `0.5W` if available, subtle Fletcher-Munson Bass/Treble lift; `stageBand` -> higher Master (6.5-8.0), `50W`/`100W`, boosted Mids (6.5-8.0), controlled Bass, slightly lower Gain; `studioHeadphones` -> balanced EQ, moderate Presence/Treble (4.5-5.5), richer Delay/Reverb.
+5. Create 3 sections (e.g. Clean/Intro, Rhythm/Riff, Lead/Solo). In section 1, include ALL controls for guitar, amp, and active pedals. In sections 2 and 3, include ONLY controls that changed from the previous section (unchanged controls are inherited). In each section's `pedals` array, include ONLY active pedals for that section in signal order.
+6. Keep descriptive text (`whyThisGear`, `gainStagingStrategy`, `playingTips`, `sectionName`, `description`, optional `tip`) concise (1-2 short sentences) in the requested output language (`sr` = Serbian Latin script).
 
-const Map<String, dynamic> _geminiGearIdentifySchema = {
-  'type': 'OBJECT',
-  'properties': {
-    'brand': {'type': 'STRING'},
-    'name': {'type': 'STRING'},
-    'subType': {'type': 'STRING'},
-    'description': {'type': 'STRING'},
-    'controls': {
-      'type': 'ARRAY',
-      'items': {
-        'type': 'OBJECT',
-        'properties': {
-          'id': {'type': 'STRING'},
-          'label': {'type': 'STRING'},
-          'type': {
-            'type': 'STRING',
-            'enum': ['knob', 'selector', 'switchToggle'],
-          },
-          'options': {
-            'type': 'ARRAY',
-            'items': {'type': 'STRING'},
-          },
-        },
-        'required': ['id', 'label', 'type'],
-      },
-    },
-  },
-  'required': ['brand', 'name', 'subType', 'description', 'controls'],
-};
+Exact JSON shape for TASK: PRESET:
+{"songTitle":"","artist":"","genreOrVibe":"","tuning":"","tempoBpm":120,"timeSignature":"4/4","whyThisGear":"","gainStagingStrategy":"","playingTips":"","sections":[{"sectionName":"","description":"","guitar":{"id":"","settings":{"ctrl":5.0}},"amp":{"id":"","settings":{"ctrl":5.0}},"pedals":[{"id":"","placement":"frontOfAmp","settings":{"ctrl":5.0}}]}]}
+Optional short `tip` string on `guitar`, `amp`, or a pedal only when essential.
+
+# TASK: IDENTIFY
+Given category (`guitar` | `amp` | `pedal`), item query, optional wizard hints, and output language:
+1. Never hallucinate pickups, pots, or coil-split on unplugged classical, acoustic, or ukulele instruments. Unplugged classical -> `subType` "Klasična gitara (Najlonske žice)", controls `picking_pos` (selector), `articulation` (selector), `dynamics` (knob). Electro-acoustic/classical -> Piezo + Preamp EQ controls only (`Preamp Volume`, `Bass`, `Middle`, `Treble`). Bass -> bass controls only. Electric guitar -> accurate pickup config, selector, and real pots.
+2. Write `description` (1 short sentence) in the requested output language (`sr` = Serbian Latin script).
+
+Exact JSON shape for TASK: IDENTIFY:
+{"brand":"","name":"","subType":"","description":"","controls":[{"id":"","label":"","type":"knob|selector|switchToggle","options":[]}]}
+''';

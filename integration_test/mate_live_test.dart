@@ -30,6 +30,8 @@ void main() {
       print('    Pedals: ${s.pedalSetups.where((p) => p.isActive).map((p) => p.gearName).toList()}');
     }
 
+    expect(preset.isAiGenerated, isTrue);
+    expect(preset.aiProvider, 'MATE AI');
     expect(preset.songTitle, isNotEmpty);
     expect(preset.sections, isNotEmpty);
     expect(preset.sections.length, greaterThanOrEqualTo(1));

@@ -23,11 +23,13 @@ class _HomeScreenState extends State<HomeScreen> {
   final _storage = StorageService();
   final _toneEngine = ToneEngineService();
   final _songController = TextEditingController();
+  final _savedSearchController = TextEditingController();
 
   int _tabIndex = 0;
   bool _loadingGear = true;
   bool _generating = false;
   String? _errorText;
+  String _savedPresetsQuery = '';
   PlayingEnvironment _environment = PlayingEnvironment.bedroom;
 
   List<GearItem> _userGear = [];
@@ -59,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     I18nService.instance.currentLanguage.removeListener(_onLanguageChanged);
     _songController.dispose();
+    _savedSearchController.dispose();
     super.dispose();
   }
 
@@ -102,7 +105,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final updated = exists
         ? _savedPresets.where((p) => p.id != preset.id).toList()
         : [preset, ..._savedPresets];
-    setState(() => _savedPresets = updated);
+    setState(() {
+      _savedPresets = updated;
+      if (updated.length <= 4 && _savedPresetsQuery.isNotEmpty) {
+        _savedSearchController.clear();
+        _savedPresetsQuery = '';
+      }
+    });
     await _storage.savePresets(updated);
   }
 
@@ -822,6 +831,27 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  bool _matchesSavedPresetQuery(SongRigPreset preset, String normalizedQuery) {
+    if (preset.songTitle.toLowerCase().contains(normalizedQuery) ||
+        preset.artist.toLowerCase().contains(normalizedQuery) ||
+        preset.genreOrVibe.toLowerCase().contains(normalizedQuery) ||
+        preset.tuning.toLowerCase().contains(normalizedQuery)) {
+      return true;
+    }
+    for (final section in preset.sections) {
+      if (section.guitarSetup.gearName.toLowerCase().contains(normalizedQuery) ||
+          section.ampSetup.gearName.toLowerCase().contains(normalizedQuery)) {
+        return true;
+      }
+      for (final pedal in section.pedalSetups) {
+        if (pedal.gearName.toLowerCase().contains(normalizedQuery)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   Widget _buildSavedPresetsTab() {
     final i18n = I18nService.instance;
     if (_savedPresets.isEmpty) {
@@ -862,166 +892,248 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
-      itemCount: _savedPresets.length,
-      itemBuilder: (context, index) {
-        final preset = _savedPresets[index];
-        final firstSection =
-            preset.sections.isNotEmpty ? preset.sections.first : null;
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: RigColors.border),
-          ),
-          child: Material(
-            color: RigColors.bgCard,
-            borderRadius: BorderRadius.circular(16),
-            clipBehavior: Clip.antiAlias,
-            child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 8,
-            ),
-            onTap: () => _openPresetDetail(preset),
-            title: Text(
-              preset.songTitle,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: RigColors.textPrimary,
-              ),
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (preset.artist.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    '${preset.artist} • ${preset.genreOrVibe}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: RigColors.amberLight,
-                    ),
-                  ),
-                ],
-                if (firstSection != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    '${firstSection.guitarSetup.gearName} → ${firstSection.ampSetup.gearName}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: RigColors.textSecondary,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => TunerMetronomeScreen.open(
-                        context,
-                        initialTab: StudioToolTab.tuner,
-                        songPreset: preset,
-                        userGear: _userGear,
-                        savedPresets: _savedPresets,
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: RigColors.guitarCyan.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: RigColors.guitarCyan.withValues(alpha: 0.45),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              LucideIcons.gauge,
-                              size: 12,
-                              color: RigColors.guitarCyan,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${i18n.tunerTitle} • ${preset.tuning}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: RigColors.guitarCyan,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => TunerMetronomeScreen.open(
-                        context,
-                        initialTab: StudioToolTab.metronome,
-                        songPreset: preset,
-                        userGear: _userGear,
-                        savedPresets: _savedPresets,
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: RigColors.amber.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: RigColors.amber.withValues(alpha: 0.45),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              LucideIcons.timer,
-                              size: 12,
-                              color: RigColors.amberLight,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${i18n.metronomeTitle} • ${preset.tempoBpm} BPM (${preset.timeSignature})',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: RigColors.amberLight,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+    final showSearch = _savedPresets.length > 4;
+    final normalizedQuery = showSearch ? _savedPresetsQuery.trim().toLowerCase() : '';
+    final filteredPresets = normalizedQuery.isEmpty
+        ? _savedPresets
+        : _savedPresets
+            .where((preset) => _matchesSavedPresetQuery(preset, normalizedQuery))
+            .toList();
+
+    return Column(
+      children: [
+        if (showSearch)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: TextField(
+              key: const Key('saved_presets_search_field'),
+              controller: _savedSearchController,
+              textInputAction: TextInputAction.search,
+              onChanged: (v) => setState(() => _savedPresetsQuery = v),
+              decoration: InputDecoration(
+                hintText: i18n.searchSavedPresetsPlaceholder,
+                prefixIcon: const Icon(
+                  LucideIcons.search,
+                  size: 18,
+                  color: RigColors.amber,
                 ),
-              ],
-            ),
-            trailing: IconButton(
-              onPressed: () => _toggleSavePreset(preset),
-              icon: const Icon(
-                LucideIcons.trash2,
-                size: 18,
-                color: RigColors.textMuted,
+                suffixIcon: _savedPresetsQuery.isNotEmpty
+                    ? IconButton(
+                        onPressed: () {
+                          _savedSearchController.clear();
+                          setState(() => _savedPresetsQuery = '');
+                        },
+                        icon: const Icon(LucideIcons.x, size: 16),
+                      )
+                    : null,
               ),
             ),
           ),
+        Expanded(
+          child: filteredPresets.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: RigColors.bgSurface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: RigColors.border),
+                          ),
+                          child: const Icon(
+                            LucideIcons.search,
+                            size: 24,
+                            color: RigColors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          i18n.noMatchingSavedPresets,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: RigColors.textSecondary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    showSearch ? 8 : 12,
+                    16,
+                    36,
+                  ),
+                  itemCount: filteredPresets.length,
+                  itemBuilder: (context, index) {
+                    final preset = filteredPresets[index];
+                    final firstSection =
+                        preset.sections.isNotEmpty ? preset.sections.first : null;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: RigColors.border),
+                      ),
+                      child: Material(
+                        color: RigColors.bgCard,
+                        borderRadius: BorderRadius.circular(16),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          onTap: () => _openPresetDetail(preset),
+                          title: Text(
+                            preset.songTitle,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: RigColors.textPrimary,
+                            ),
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (preset.artist.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${preset.artist} • ${preset.genreOrVibe}',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: RigColors.amberLight,
+                                  ),
+                                ),
+                              ],
+                              if (firstSection != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${firstSection.guitarSetup.gearName} → ${firstSection.ampSetup.gearName}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: RigColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => TunerMetronomeScreen.open(
+                                      context,
+                                      initialTab: StudioToolTab.tuner,
+                                      songPreset: preset,
+                                      userGear: _userGear,
+                                      savedPresets: _savedPresets,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: RigColors.guitarCyan.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: RigColors.guitarCyan.withValues(alpha: 0.45),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            LucideIcons.gauge,
+                                            size: 12,
+                                            color: RigColors.guitarCyan,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '${i18n.tunerTitle} • ${preset.tuning}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: RigColors.guitarCyan,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => TunerMetronomeScreen.open(
+                                      context,
+                                      initialTab: StudioToolTab.metronome,
+                                      songPreset: preset,
+                                      userGear: _userGear,
+                                      savedPresets: _savedPresets,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: RigColors.amber.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: RigColors.amber.withValues(alpha: 0.45),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            LucideIcons.timer,
+                                            size: 12,
+                                            color: RigColors.amberLight,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '${i18n.metronomeTitle} • ${preset.tempoBpm} BPM (${preset.timeSignature})',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: RigColors.amberLight,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          trailing: IconButton(
+                            onPressed: () => _toggleSavePreset(preset),
+                            icon: const Icon(
+                              LucideIcons.trash2,
+                              size: 18,
+                              color: RigColors.textMuted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
         ),
-      );
-    },
-  );
+      ],
+    );
   }
 }

@@ -69,7 +69,8 @@ rig_master/
 │   ├── Runner/                      # Swift runner, app icons, bundle identifiers
 │   └── deploy.env.example           # App Store Connect API credentials example
 ├── mate_agent/
-│   └── rig_master_agent.json        # MATE AI Agent configuration (Gemini Flash Latest)
+│   ├── rig_master_agent.json        # Legacy v1 MATE AI Agent config (kept for older builds)
+│   └── rig_master_agent_v2.json     # Token-optimized v2 MATE AI Agent config (Gemini Flash Latest)
 ├── marketing/
 │   ├── store-listing.json           # Localized ASO texts across 5 languages
 │   └── screenshots/out/             # iPhone 6.9", iPad 13", and Play Store screenshots
@@ -111,9 +112,9 @@ rig_master/
 
 ## 🤖 MATE AI Agent Integration
 
-RigMaster integrates with the **MATE platform** via an autonomous agent (`rig_master_agent`):
+RigMaster integrates with the **MATE platform** via an autonomous agent (`rig_master_agent_v2`):
 - **Model**: `openrouter/~google/gemini-flash-latest`
-- **Agent Config**: [mate_agent/rig_master_agent.json](file:///Users/ivanantonijevic/development/rig_master/mate_agent/rig_master_agent.json)
+- **Agent Config**: [mate_agent/rig_master_agent_v2.json](file:///Users/ivanantonijevic/development/rig_master/mate_agent/rig_master_agent_v2.json) (legacy v1: [rig_master_agent.json](file:///Users/ivanantonijevic/development/rig_master/mate_agent/rig_master_agent.json))
 - **Endpoint**: `https://ai.antonijevic.rs/v1/chat/completions`
 
 The agent returns structured JSON obeying the complete physical constraints of the guitarist's specific gear:
@@ -148,7 +149,7 @@ The agent returns structured JSON obeying the complete physical constraints of t
    cat << 'EOF' > .env
    # MATE AI Platform
    MATE_BASE_URL="https://ai.antonijevic.rs"
-   MATE_AGENT="rig_master_agent"
+   MATE_AGENT_NAME="rig_master_agent_v2"
    MATE_TOKEN="your_mate_personal_access_token"
 
    # Gemini API Fallback (Optional)

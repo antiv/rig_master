@@ -1,12 +1,18 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rig_master/constants/gear_catalog.dart';
 import 'package:rig_master/models/gear_item.dart';
 import 'package:rig_master/models/rig_preset.dart';
 import 'package:rig_master/models/tuning_preset.dart';
+import 'package:rig_master/screens/home_screen.dart';
 import 'package:rig_master/services/i18n_service.dart';
 import 'package:rig_master/services/storage_service.dart';
 import 'package:rig_master/services/tone_engine_service.dart';
+import 'package:rig_master/theme.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -431,6 +437,245 @@ void main() {
       final acousticStep = guitarSteps.firstWhere((s) => s.id == 'acoustic_unplugged');
       expect(acousticStep.localizedTitle(AppLanguage.en), 'Acoustic Guitar (Standard)');
       expect(acousticStep.subtypes.first.localizedTitle(AppLanguage.en), 'Dreadnought / Western');
+    });
+
+    test('v2 kompaktni manifest smanjuje veličinu i pravilno hidrira v2 i legacy odgovore', () {
+      final starter = defaultStarterGear();
+      final g = starter.where((e) => e.category == GearCategory.guitar).toList();
+      final a = starter.where((e) => e.category == GearCategory.amp).toList();
+      final p = starter.where((e) => e.category == GearCategory.pedal).toList();
+
+      final compact = ToneEngineService.buildCompactGearManifest(
+        guitars: g,
+        amps: a,
+        pedals: p,
+      );
+      final legacy = {
+        'guitars': g.map((e) => e.toJson()).toList(),
+        'amps': a.map((e) => e.toJson()).toList(),
+        'pedals': p.map((e) => e.toJson()).toList(),
+      };
+      final compactStr = jsonEncode(compact);
+      final legacyStr = jsonEncode(legacy);
+      expect(compactStr.length, lessThan((legacyStr.length * 0.55).round()));
+
+      // Simulacija kompaktnog v2 odgovora sa MATE agenta
+      final v2Payload = <String, dynamic>{
+        'songTitle': 'Comfortably Numb',
+        'artist': 'Pink Floyd',
+        'genreOrVibe': 'Progressive Rock',
+        'tuning': 'E Standard (EADGBE)',
+        'tempoBpm': 63,
+        'timeSignature': '4/4',
+        'whyThisGear': 'Strat single-coil clarity with Katana headroom.',
+        'gainStagingStrategy': 'DS-1 into clean amp; DD-8 in FX loop.',
+        'playingTips': 'Use bridge pickup with wide vibrato on solo.',
+        'sections': [
+          {
+            'sectionName': 'Clean / Verse',
+            'description': 'Glassy clean chords.',
+            'guitar': {
+              'id': 'gtr_fender_strat_sss',
+              'settings': {'pickup': '4: Neck + Middle', 'volume': 8.5, 'tone_neck': 8.0},
+            },
+            'amp': {
+              'id': 'amp_boss_katana',
+              'settings': {'amp_type': 'Clean', 'gain': 3.5, 'bass': 6.5, 'master': 3.0},
+            },
+            'pedals': [
+              {
+                'id': 'pdl_boss_dd8',
+                'placement': 'fxLoop',
+                'settings': {'level': 4.5, 'feedback': 4.0, 'time': 5.5},
+              },
+            ],
+          },
+          {
+            'sectionName': 'Lead / Solo',
+            'description': 'Soaring Gilmour lead.',
+            'guitar': {
+              'settings': {'pickup': '1: Bridge', 'volume': 10.0},
+            },
+            'amp': {
+              'settings': {'amp_type': 'Crunch', 'gain': 5.0, 'master': 3.5},
+            },
+            'pedals': [
+              {
+                'id': 'pdl_boss_ds1',
+                'placement': 'frontOfAmp',
+                'settings': {'dist': 7.5, 'tone': 5.0, 'level': 7.0},
+              },
+              {
+                'id': 'pdl_boss_dd8',
+                'placement': 'fxLoop',
+                'settings': {'level': 5.5},
+              },
+            ],
+          },
+        ],
+      };
+
+      final preset = ToneEngineService.parseLlmPresetResponse(
+        parsed: v2Payload,
+        songQuery: 'Pink Floyd - Comfortably Numb',
+        guitars: g,
+        amps: a,
+        pedals: p,
+        environment: PlayingEnvironment.bedroom,
+        provider: 'MATE AI',
+      );
+
+      expect(preset, isNotNull);
+      expect(preset!.sections.length, 2);
+      expect(preset.sections.first.guitarSetup.gearName, 'Fender Stratocaster (SSS)');
+      expect(preset.sections.first.guitarSetup.settings.length, g.firstWhere((e) => e.id == 'gtr_fender_strat_sss').controls.length);
+      expect(
+        preset.sections.first.guitarSetup.settings.firstWhere((s) => s.controlId == 'pickup').selectedOption,
+        '4: Neck + Middle',
+      );
+      // Sekcija 2 nasleđuje i ID gitare/pojačala (ako je izostavljen) i neizmenjene kontrole iz sekcije 1
+      final soloGuitar = preset.sections[1].guitarSetup;
+      expect(soloGuitar.gearId, 'gtr_fender_strat_sss');
+      expect(soloGuitar.settings.firstWhere((s) => s.controlId == 'tone_neck').numericValue, 8.0);
+      final soloAmp = preset.sections[1].ampSetup;
+      expect(soloAmp.settings.firstWhere((s) => s.controlId == 'bass').numericValue, 6.5);
+      final soloDd8 = preset.sections[1].pedalSetups.firstWhere((s) => s.gearId == 'pdl_boss_dd8');
+      expect(soloDd8.settings.firstWhere((s) => s.controlId == 'feedback').numericValue, 4.0);
+      expect(soloDd8.settings.firstWhere((s) => s.controlId == 'time').numericValue, 5.5);
+      // DS-1 aktivan u 2. sekciji mora automatski dobiti BYPASS u 1. sekciji
+      final verseDs1 = preset.sections.first.pedalSetups.firstWhere((s) => s.gearId == 'pdl_boss_ds1');
+      expect(verseDs1.isActive, isFalse);
+      expect(verseDs1.placement, SignalPlacement.frontOfAmp);
+      // Signal chain se automatski generiše u tačnom redosledu
+      expect(preset.signalChain.first, 'Fender Stratocaster (SSS)');
+      expect(preset.signalChain.last, 'Boss DD-8 Digital Delay (FX Loop)');
+    });
+  });
+
+  group('Saved Presets Search', () {
+    SongRigPreset makePreset(int index, String title, String artist, String gear) {
+      return SongRigPreset(
+        id: 'preset_$index',
+        songTitle: title,
+        artist: artist,
+        genreOrVibe: 'Rock',
+        tuning: 'E Standard (EADGBE)',
+        whyThisGear: '',
+        playingTips: '',
+        signalChain: const [],
+        sections: [
+          SongSectionPreset(
+            sectionName: 'Main',
+            description: '',
+            guitarSetup: GearSetup(
+              gearId: 'g_$index',
+              gearName: gear,
+              category: GearCategory.guitar,
+              subType: 'Electric',
+              settings: const [],
+            ),
+            ampSetup: const GearSetup(
+              gearId: 'a_1',
+              gearName: 'Marshall JCM800',
+              category: GearCategory.amp,
+              subType: 'Tube Amp',
+              settings: [],
+            ),
+          ),
+        ],
+        createdAt: DateTime(2026, 1, index),
+      );
+    }
+
+    Future<void> pumpHomeOnSavedTab(
+      WidgetTester tester,
+      List<SongRigPreset> presets,
+    ) async {
+      I18nService.instance.currentLanguage.value = AppLanguage.sr;
+      SharedPreferences.setMockInitialValues({
+        'rig_master_saved_presets_v1':
+            jsonEncode(presets.map((p) => p.toJson()).toList()),
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRigTheme(),
+          home: const HomeScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(LucideIcons.bookmark));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ne prikazuje search polje kada postoji 4 ili manje sačuvanih preseta',
+        (tester) async {
+      final presets = [
+        makePreset(1, 'Comfortably Numb', 'Pink Floyd', 'Fender Stratocaster'),
+        makePreset(2, 'Enter Sandman', 'Metallica', 'ESP Eclipse'),
+        makePreset(3, 'Back in Black', 'AC/DC', 'Gibson SG'),
+        makePreset(4, 'Little Wing', 'Jimi Hendrix', 'Fender Stratocaster'),
+      ];
+
+      await pumpHomeOnSavedTab(tester, presets);
+
+      expect(find.byKey(const Key('saved_presets_search_field')), findsNothing);
+      expect(find.text('Comfortably Numb'), findsOneWidget);
+      expect(find.text('Little Wing'), findsOneWidget);
+    });
+
+    testWidgets('prikazuje search polje kada postoji više od 4 preseta i filtrira rezultate',
+        (tester) async {
+      final presets = [
+        makePreset(1, 'Comfortably Numb', 'Pink Floyd', 'Fender Stratocaster'),
+        makePreset(2, 'Enter Sandman', 'Metallica', 'ESP Eclipse'),
+        makePreset(3, 'Back in Black', 'AC/DC', 'Gibson SG'),
+        makePreset(4, 'Little Wing', 'Jimi Hendrix', 'Fender Stratocaster'),
+        makePreset(5, 'Sultans of Swing', 'Dire Straits', 'Fender Stratocaster'),
+      ];
+
+      await pumpHomeOnSavedTab(tester, presets);
+
+      final searchField = find.byKey(const Key('saved_presets_search_field'));
+      expect(searchField, findsOneWidget);
+
+      // Filtriranje po izvođaču
+      await tester.enterText(searchField, 'metallica');
+      await tester.pumpAndSettle();
+      expect(find.text('Enter Sandman'), findsOneWidget);
+      expect(find.text('Comfortably Numb'), findsNothing);
+
+      // Filtriranje po opremi
+      await tester.enterText(searchField, 'Gibson SG');
+      await tester.pumpAndSettle();
+      expect(find.text('Back in Black'), findsOneWidget);
+      expect(find.text('Enter Sandman'), findsNothing);
+
+      // Nema rezultata
+      await tester.enterText(searchField, 'nepostojeca pesma xyz');
+      await tester.pumpAndSettle();
+      expect(find.text(I18nService.instance.noMatchingSavedPresets), findsOneWidget);
+
+      // Brisanje pretrage preko X dugmeta
+      await tester.tap(find.byIcon(LucideIcons.x));
+      await tester.pumpAndSettle();
+      expect(find.text('Comfortably Numb'), findsOneWidget);
+
+      // Filtriraj na jedan preset i obriši ga -> broj pada na 4, search nestaje i preostala 4 se vide
+      await tester.enterText(searchField, 'Sandman');
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(ListTile),
+          matching: find.text('Enter Sandman'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byIcon(LucideIcons.trash2));
+      await tester.pumpAndSettle();
+
+      expect(searchField, findsNothing);
+      expect(find.text('Comfortably Numb'), findsOneWidget);
+      expect(find.text('Enter Sandman'), findsNothing);
     });
   });
 }
