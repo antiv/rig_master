@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../models/gear_item.dart';
@@ -13,9 +13,11 @@ class GearSetupCard extends StatelessWidget {
   const GearSetupCard({
     super.key,
     required this.setup,
+    this.onChanged,
   });
 
   final GearSetup setup;
+  final ValueChanged<GearSetup>? onChanged;
 
   Color get _accentColor {
     switch (setup.category) {
@@ -124,7 +126,15 @@ class GearSetupCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (isPedal) _buildStompLed(setup.isActive),
+                if (isPedal)
+                  GestureDetector(
+                    onTap: onChanged == null
+                        ? null
+                        : () => onChanged!(
+                              setup.copyWith(isActive: !setup.isActive),
+                            ),
+                    child: _buildStompLed(setup.isActive),
+                  ),
               ],
             ),
           ),
@@ -159,16 +169,23 @@ class GearSetupCard extends StatelessWidget {
                       spacing: 12,
                       runSpacing: 16,
                       alignment: WrapAlignment.center,
-                      children: knobs
-                          .map(
-                            (k) => RotaryKnob(
-                              label: k.localizedLabel(I18nService.instance.language),
-                              value: k.numericValue,
-                              accentColor: _accentColor,
-                              dimmed: isBypassed,
-                            ),
-                          )
-                          .toList(),
+                      children: knobs.map((k) {
+                        final knobWidget = RotaryKnob(
+                          label: k.localizedLabel(I18nService.instance.language),
+                          value: k.numericValue,
+                          accentColor: _accentColor,
+                          dimmed: isBypassed,
+                        );
+                        if (onChanged == null) return knobWidget;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => _showKnobTweakSheet(context, k),
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: knobWidget,
+                          ),
+                        );
+                      }).toList(),
                     ),
                   ),
                 if (setup.tip.trim().isNotEmpty) ...[
@@ -213,6 +230,129 @@ class GearSetupCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _showKnobTweakSheet(
+    BuildContext context,
+    ControlSetting control,
+  ) async {
+    final i18n = I18nService.instance;
+    double value = control.numericValue;
+
+    final result = await showModalBottomSheet<double>(
+      context: context,
+      backgroundColor: RigColors.bgSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            void step(double delta) {
+              setSheetState(() {
+                value = ((value + delta) * 2).round() / 2.0;
+                value = value.clamp(0.0, 10.0);
+              });
+            }
+
+            final formatted = value == value.roundToDouble()
+                ? value.toStringAsFixed(0)
+                : value.toStringAsFixed(1);
+
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: RigColors.border,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      setup.localizedGearName(i18n.language),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: RigColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${control.localizedLabel(i18n.language)}: $formatted',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: _accentColor,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        IconButton.filledTonal(
+                          onPressed: value > 0 ? () => step(-0.5) : null,
+                          icon: const Icon(LucideIcons.minus, size: 18),
+                        ),
+                        Expanded(
+                          child: Slider(
+                            value: value,
+                            min: 0.0,
+                            max: 10.0,
+                            divisions: 20,
+                            activeColor: _accentColor,
+                            onChanged: (v) => setSheetState(() => value = v),
+                          ),
+                        ),
+                        IconButton.filledTonal(
+                          onPressed: value < 10 ? () => step(0.5) : null,
+                          icon: const Icon(LucideIcons.plus, size: 18),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _accentColor,
+                          foregroundColor: const Color(0xFF111318),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: () => Navigator.of(ctx).pop(value),
+                        child: Text(
+                          i18n.applyBtn,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (result == null || onChanged == null) return;
+    final updatedSettings = setup.settings
+        .map((s) => s.controlId == control.controlId
+            ? s.copyWith(numericValue: result)
+            : s)
+        .toList();
+    onChanged!(setup.copyWith(settings: updatedSettings));
   }
 
   Widget _buildStompLed(bool isActive) {

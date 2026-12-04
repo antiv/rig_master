@@ -8,6 +8,7 @@ import '../constants/gear_catalog.dart';
 import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
 import 'i18n_service.dart';
+import 'storage_service.dart';
 
 const String _mateBaseUrlEnv = String.fromEnvironment(
   'MATE_BASE_URL',
@@ -174,11 +175,77 @@ class ToneEngineService {
     );
   }
 
+  static const Duration _llmCacheTtl = Duration(minutes: 5);
+  static const int _llmCacheMaxEntries = 30;
+
+  static final Map<String, Future<({Map<String, dynamic> data, String provider})?>>
+      _inFlightLlmCalls = {};
+  static final Map<String, ({({Map<String, dynamic> data, String provider}) result, DateTime expiresAt})>
+      _llmCache = {};
+
+  @visibleForTesting
+  static Future<({Map<String, dynamic> data, String provider})?> Function(
+    String prompt,
+  )? debugLlmTransport;
+
+  @visibleForTesting
+  static void clearLlmCache() {
+    _inFlightLlmCalls.clear();
+    _llmCache.clear();
+  }
+
   /// Jedinstveni poziv ka aktivnom LLM-u po prioritetu:
   /// 1) MATE (`/v1/chat/completions`, `rig_master_agent_v2`) -> 2) Gemini (`gemini-flash-latest`) -> null (lokalni fallback)
+  ///
+  /// Uključuje deduplikaciju paralelnih (in-flight) identičnih zahteva i kratki
+  /// in-memory keš kako dupli klikovi ili ponovljeni upiti ne bi slali duple pozive.
   Future<({Map<String, dynamic> data, String provider})?> _callLlmStructured({
     required String prompt,
+    String? cacheKey,
   }) async {
+    final key = cacheKey ?? prompt;
+    final now = DateTime.now();
+
+    final cached = _llmCache[key];
+    if (cached != null) {
+      if (cached.expiresAt.isAfter(now)) {
+        return cached.result;
+      }
+      _llmCache.remove(key);
+    }
+
+    final inFlight = _inFlightLlmCalls[key];
+    if (inFlight != null) {
+      return inFlight;
+    }
+
+    final future = _executeLlmStructured(prompt: prompt).then((result) {
+      if (result != null) {
+        if (_llmCache.length >= _llmCacheMaxEntries) {
+          _llmCache.remove(_llmCache.keys.first);
+        }
+        _llmCache[key] = (
+          result: result,
+          expiresAt: DateTime.now().add(_llmCacheTtl),
+        );
+      }
+      return result;
+    }).whenComplete(() {
+      _inFlightLlmCalls.remove(key);
+    });
+
+    _inFlightLlmCalls[key] = future;
+    return future;
+  }
+
+  Future<({Map<String, dynamic> data, String provider})?> _executeLlmStructured({
+    required String prompt,
+  }) async {
+    final override = debugLlmTransport;
+    if (override != null) {
+      return override(prompt);
+    }
+
     // 1. Prvi prioritet: MATE platforma (ako je podešen MATE_PAT ili MATE_TOKEN)
     final mateToken = _activeMateToken;
     if (mateToken.isNotEmpty) {
@@ -214,6 +281,32 @@ class ToneEngineService {
     return null;
   }
 
+  @visibleForTesting
+  static ({Map<String, String> headers, Map<String, dynamic> data})
+      buildMateRequest({
+    required String token,
+    required String prompt,
+    required String conversationId,
+    String? clientId,
+  }) {
+    final trimmedUser = clientId?.trim() ?? '';
+    return (
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+        'X-MATE-Conversation-Id': conversationId,
+      },
+      data: {
+        'model': _activeMateAgent,
+        'messages': [
+          {'role': 'user', 'content': prompt},
+        ],
+        'stream': false,
+        if (trimmedUser.isNotEmpty) 'user': trimmedUser,
+      },
+    );
+  }
+
   Future<Map<String, dynamic>?> _callMateEndpoint({
     required String token,
     required String prompt,
@@ -226,25 +319,26 @@ class ToneEngineService {
       ),
     );
 
-    // Jedinstveni session prefix sprečava mešanje sesija na MATE ADK serveru
-    final sessionTag = '[session: rig_${DateTime.now().microsecondsSinceEpoch}]';
-    final fullContent = '$sessionTag\n$prompt';
+    String? clientId;
+    try {
+      clientId = await StorageService().getOrCreateClientId();
+    } catch (e) {
+      debugPrint('Neuspešno čitanje client ID-ja za MATE: $e');
+    }
+
+    // Jedinstveni X-MATE-Conversation-Id otvara novu sesiju bez ubacivanja prefiksa u prompt
+    final conversationId = 'rig_${DateTime.now().microsecondsSinceEpoch}';
+    final request = buildMateRequest(
+      token: token,
+      prompt: prompt,
+      conversationId: conversationId,
+      clientId: clientId,
+    );
 
     final response = await dio.post<Map<String, dynamic>>(
       '$_activeMateBaseUrl/v1/chat/completions',
-      options: Options(
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-      ),
-      data: {
-        'model': _activeMateAgent,
-        'messages': [
-          {'role': 'user', 'content': fullContent},
-        ],
-        'stream': false,
-      },
+      options: Options(headers: request.headers),
+      data: request.data,
     );
 
     final choices = response.data?['choices'] as List<dynamic>?;
@@ -375,14 +469,20 @@ class ToneEngineService {
       pedals: pedals,
     );
 
+    final serializedGear = jsonEncode(gearManifest);
     final prompt = '''
 TASK: PRESET
 song: "$songQuery"
 env: ${environment.name}
 lang: ${language.name}
-gear: ${jsonEncode(gearManifest)}''';
+gear: $serializedGear''';
 
-    final llmResult = await _callLlmStructured(prompt: prompt);
+    final cacheKey =
+        'preset|${songQuery.trim().toLowerCase()}|${environment.name}|${language.name}|$serializedGear';
+    final llmResult = await _callLlmStructured(
+      prompt: prompt,
+      cacheKey: cacheKey,
+    );
     if (llmResult == null) return null;
 
     return parseLlmPresetResponse(
@@ -1851,13 +1951,19 @@ gear: ${jsonEncode(gearManifest)}''';
         'currentType="${subTypeHint.trim()}"',
     ].join('; ');
 
+    final langName = I18nService.instance.language.name;
     final prompt = '''
 TASK: IDENTIFY
 category: ${category.name}
 query: "$trimmed"
-${contextInfo.isNotEmpty ? 'hints: $contextInfo\n' : ''}lang: ${I18nService.instance.language.name}''';
+${contextInfo.isNotEmpty ? 'hints: $contextInfo\n' : ''}lang: $langName''';
 
-    final llmResult = await _callLlmStructured(prompt: prompt);
+    final cacheKey =
+        'identify|${category.name}|${trimmed.toLowerCase()}|${contextInfo.toLowerCase()}|$langName';
+    final llmResult = await _callLlmStructured(
+      prompt: prompt,
+      cacheKey: cacheKey,
+    );
 
     if (llmResult != null) {
       final parsed = llmResult.data;

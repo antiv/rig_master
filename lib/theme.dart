@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Paleta boja inspirisana gitarskim pojačalima (Tolex, brušeni metal, tube glow).
 class RigColors {

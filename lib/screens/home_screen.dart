@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
 import '../services/i18n_service.dart';
+import '../services/review_prompt.dart';
 import '../services/storage_service.dart';
 import '../services/tone_engine_service.dart';
 import '../theme.dart';
@@ -115,7 +116,92 @@ class _HomeScreenState extends State<HomeScreen> {
     await _storage.savePresets(updated);
   }
 
+  Future<void> _updateSavedPreset(SongRigPreset updatedPreset) async {
+    if (!_isPresetSaved(updatedPreset.id)) return;
+    final updated = _savedPresets
+        .map((p) => p.id == updatedPreset.id ? updatedPreset : p)
+        .toList();
+    setState(() => _savedPresets = updated);
+    await _storage.savePresets(updated);
+  }
+
+  Future<void> _restoreBackup(
+    List<GearItem> gear,
+    List<SongRigPreset> presets,
+  ) async {
+    setState(() {
+      _userGear = gear;
+      _savedPresets = presets;
+      if (presets.length <= 4 && _savedPresetsQuery.isNotEmpty) {
+        _savedSearchController.clear();
+        _savedPresetsQuery = '';
+      }
+    });
+    await _storage.saveUserGear(gear);
+    await _storage.savePresets(presets);
+  }
+
+  Future<void> _confirmDeletePreset(SongRigPreset preset) async {
+    final i18n = I18nService.instance;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: RigColors.bgCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: RigColors.border),
+        ),
+        title: Text(
+          i18n.deletePresetTitle,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: RigColors.textPrimary,
+          ),
+        ),
+        content: Text(
+          i18n.deletePresetConfirm(preset.songTitle),
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: RigColors.textSecondary,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(
+              i18n.cancelBtn,
+              style: const TextStyle(
+                color: RigColors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: RigColors.ledRed,
+              foregroundColor: RigColors.textPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              i18n.deleteBtn,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _toggleSavePreset(preset);
+    }
+  }
+
   Future<void> _generateForSong([String? overrideQuery]) async {
+    if (_generating) return;
     final i18n = I18nService.instance;
     final query = (overrideQuery ?? _songController.text).trim();
     if (query.isEmpty) {
@@ -147,9 +233,12 @@ class _HomeScreenState extends State<HomeScreen> {
         environment: _environment,
         language: I18nService.instance.language,
       );
+      await recordPresetGenerated();
       if (!mounted) return;
       setState(() => _generating = false);
       await _openPresetDetail(preset);
+      if (!mounted) return;
+      await maybeAskForReview();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -165,7 +254,8 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => PresetDetailScreen(
           preset: preset,
           isSaved: _isPresetSaved(preset.id),
-          onToggleSave: () => _toggleSavePreset(preset),
+          onToggleSave: _toggleSavePreset,
+          onUpdatePreset: _updateSavedPreset,
           userGear: _userGear,
           savedPresets: _savedPresets,
         ),
@@ -335,7 +425,13 @@ class _HomeScreenState extends State<HomeScreen> {
               message: ToneEngineService.activeConfiguredProviderLabel,
               child: InkWell(
                 borderRadius: BorderRadius.circular(999),
-                onTap: () => showAboutHelpSheet(context, initialTab: 1),
+                onTap: () => showAboutHelpSheet(
+                  context,
+                  initialTab: 1,
+                  userGear: _userGear,
+                  savedPresets: _savedPresets,
+                  onRestoreBackup: _restoreBackup,
+                ),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
@@ -372,7 +468,13 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: const Icon(LucideIcons.circleHelp, size: 20),
               tooltip: i18n.helpGuide,
               color: RigColors.textSecondary,
-              onPressed: () => showAboutHelpSheet(context, initialTab: 0),
+              onPressed: () => showAboutHelpSheet(
+                context,
+                initialTab: 0,
+                userGear: _userGear,
+                savedPresets: _savedPresets,
+                onRestoreBackup: _restoreBackup,
+              ),
             ),
           ),
         ],
@@ -641,7 +743,9 @@ class _HomeScreenState extends State<HomeScreen> {
               TextField(
                 controller: _songController,
                 textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _generateForSong(),
+                onSubmitted: (_) {
+                  if (!_generating) _generateForSong();
+                },
                 decoration: InputDecoration(
                   hintText: i18n.songInputPlaceholder,
                   prefixIcon: const Icon(
@@ -1120,7 +1224,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                           trailing: IconButton(
-                            onPressed: () => _toggleSavePreset(preset),
+                            onPressed: () => _confirmDeletePreset(preset),
                             icon: const Icon(
                               LucideIcons.trash2,
                               size: 18,

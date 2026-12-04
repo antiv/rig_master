@@ -344,6 +344,51 @@ class I18nService {
     }
   }
 
+  String get deletePresetTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Delete saved preset?';
+      case AppLanguage.de:
+        return 'Gespeichertes Preset löschen?';
+      case AppLanguage.fr:
+        return 'Supprimer le préréglage ?';
+      case AppLanguage.es:
+        return '¿Eliminar ajuste guardado?';
+      case AppLanguage.sr:
+        return 'Obrisati sačuvani ton?';
+    }
+  }
+
+  String deletePresetConfirm(String songTitle) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Are you sure you want to remove "$songTitle" from your saved presets?';
+      case AppLanguage.de:
+        return 'Möchtest du "$songTitle" wirklich aus deinen gespeicherten Presets entfernen?';
+      case AppLanguage.fr:
+        return 'Voulez-vous vraiment supprimer « $songTitle » de vos préréglages sauvegardés ?';
+      case AppLanguage.es:
+        return '¿Seguro que quieres eliminar "$songTitle" de tus ajustes guardados?';
+      case AppLanguage.sr:
+        return 'Da li si siguran da želiš da obrišeš "$songTitle" iz sačuvanih tonova?';
+    }
+  }
+
+  String get deleteBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Delete';
+      case AppLanguage.de:
+        return 'Löschen';
+      case AppLanguage.fr:
+        return 'Supprimer';
+      case AppLanguage.es:
+        return 'Eliminar';
+      case AppLanguage.sr:
+        return 'Obriši';
+    }
+  }
+
   String get presetSavedNotification {
     switch (language) {
       case AppLanguage.en:
@@ -3350,6 +3395,14 @@ class I18nService {
           AppLanguage.es => 'Amplificador para bajo',
           AppLanguage.sr => fallback,
         };
+      case 'pdl_dyn_utility':
+        return switch (targetLang) {
+          AppLanguage.en => 'EQ, Multi-FX, Wah, Compressor & DI',
+          AppLanguage.de => 'EQ, Multi-FX, Wah, Kompressor & DI',
+          AppLanguage.fr => 'EQ, Multi-FX, Wah, Compresseur & DI',
+          AppLanguage.es => 'EQ, Multi-FX, Wah, Compresor y DI',
+          AppLanguage.sr => fallback,
+        };
       default:
         return localizeSubType(fallback, targetLang);
     }
@@ -3447,6 +3500,14 @@ class I18nService {
           AppLanguage.es => 'Amplificador de alta dinámica optimizado para frecuencias bajas de bajo',
           AppLanguage.sr => fallback,
         };
+      case 'pdl_dyn_utility':
+        return switch (targetLang) {
+          AppLanguage.en => 'Graphic EQs, Multi-FX processors, wah, compressors, noise gate & DI preamps',
+          AppLanguage.de => 'Grafik-EQs, Multi-FX-Prozessoren, Wah, Kompressoren, Noise Gate & DI-Preamps',
+          AppLanguage.fr => 'Égaliseurs, multi-effets, wah, compresseurs, noise gate et préamplis DI',
+          AppLanguage.es => 'Ecualizadores, procesadores Multi-FX, wah, compresores, noise gate y preamps DI',
+          AppLanguage.sr => fallback,
+        };
       default:
         return fallback;
     }
@@ -3476,18 +3537,22 @@ class I18nService {
       'bass_modern': 'Active / Humbucker Bass',
       'uke_aco': 'Acoustic Ukulele (Soprano / Concert / Tenor)',
       'uke_elec': 'Electro-Acoustic Ukulele (With Preamp)',
-      'prac_boss_yamaha': 'Boss & Yamaha',
-      'prac_spark_fender': 'Positive Grid & Fender',
+      'prac_boss_yamaha': 'Boss, Roland & Yamaha',
+      'prac_spark_fender': 'Fender, Positive Grid & Line 6',
+      'prac_marshall_blackstar': 'Marshall MG, Blackstar, Orange, Peavey, Laney & Sqoe',
+      'prac_modelers': 'Digital Modelers & Amp-in-a-Box',
       'combo_fender': 'Fender (Clean / Blues / Tweed)',
       'combo_vox': 'Vox (British Chime)',
       'combo_marshall_orange': 'Marshall, Orange & Blackstar',
       'combo_roland': 'Roland (Stereo Solid-State)',
       'stack_marshall': 'Marshall & Orange (British Stack)',
-      'stack_high_gain': 'Mesa/Boogie, Peavey, EVH & Soldano',
+      'stack_high_gain': 'Mesa/Boogie, Peavey, EVH, Soldano & ENGL',
       'aco_fishman_boss': 'Fishman & Boss Acoustic',
       'aco_marshall_fender': 'Marshall & Fender Acoustic',
       'bass_ampeg_fender': 'Ampeg & Fender Bass',
       'bass_markbass_darkglass': 'Markbass & Darkglass',
+      'util_eq': 'Equalizers (Graphic EQ)',
+      'util_multifx': 'Multi-FX Processors',
     };
 
     return map[id] ?? fallback;
@@ -3498,11 +3563,11 @@ class I18nService {
     if (targetLang == AppLanguage.sr) return fallback;
 
     final map = {
-      'strat': 'Fender, Squier, Yamaha Pacifica and all Strat copies',
-      'tele': 'Fender, Squier, and all Telecaster variants',
-      'lp': 'Gibson, Epiphone, Kramer Assault, ESP LTD & LP copies',
-      'sg_doublecut': 'Gibson SG, PRS Custom 24 & double cutaway',
-      'superstrat_metal': 'Ibanez RG, Jackson, Schecter, Charvel, Flying V / Explorer',
+      'strat': 'Fender, Squier, Yamaha Pacifica, PRS Silver Sky, Harley Benton, Tagima, Cort',
+      'tele': 'Fender, Squier, Harley Benton TE-20HH and all Telecaster variants',
+      'lp': 'Gibson, Epiphone, Kramer Assault, ESP LTD, Harley Benton, Sqoe',
+      'sg_doublecut': 'Gibson SG, PRS Custom 24, Yamaha Revstar & double cutaway',
+      'superstrat_metal': 'Ibanez RG/GIO, Jackson Dinky/JS22, Schecter, Charvel, 7-String',
       'offset': 'Fender Jazzmaster, Jaguar, Mustang for indie, surf & grunge',
       'hollow': 'Gibson ES-335, Gretsch Electromatic, Rickenbacker',
       'aco_dread': 'Martin D-28, Yamaha FG800/F310, Fender CD-60S',
@@ -3513,24 +3578,317 @@ class I18nService {
       'cls_acoustic': 'Yamaha C40 / CG, Córdoba C5, Alhambra 1C/4P',
       'cls_electro': 'Yamaha NTX1/NCX1, Córdoba Stage / GK Studio',
       'bass_p_pj': 'Fender P-Bass, Squier Classic Vibe, Yamaha BB (PJ)',
-      'bass_jazz': 'Fender Jazz Bass, Sire Marcus Miller V7',
+      'bass_jazz': 'Fender Jazz Bass, Sire Marcus Miller V7, Harley Benton JB-75',
       'bass_modern': 'Music Man StingRay, Ibanez SR Soundgear, Thunderbird',
       'uke_aco': 'Kala KA-15S, Flight NUS310, Ortega Tenor',
       'uke_elec': 'Kala KA-TE EQ, Fender Fullerton Ukulele',
-      'prac_boss_yamaha': 'Boss Katana 50/100, Yamaha THR10/THR30II',
-      'prac_spark_fender': 'Spark 40 / MINI, Fender Mustang LT25 / GTX',
+      'prac_boss_yamaha': 'Boss Katana 50/100/Mini, Roland CUBE 20GX, Yamaha THR10/THR30II',
+      'prac_spark_fender': 'Fender Mustang/Champion/Frontman, Spark 40/MINI, Line 6 Spider V',
+      'prac_marshall_blackstar': 'Marshall MG15/30, Blackstar ID:Core/Debut, Orange Crush, Peavey Rage, Laney, Sqoe',
+      'prac_modelers': 'Line 6 Helix/HX Stomp, Neural DSP Quad Cortex, IK TONEX, Strymon Iridium',
       'combo_fender': 'Twin Reverb, Hot Rod Deluxe, Blues Jr, Princeton, Bassman',
       'combo_vox': 'Vox AC30 Custom, Vox AC15 Top Boost',
       'combo_marshall_orange': 'Marshall DSL40CR, Orange Crush/Rocker, Blackstar HT',
       'combo_roland': 'Roland JC-120 Jazz Chorus',
-      'stack_marshall': 'JCM800 2203, 1959 Super Lead Plexi, Orange Tiny Terror',
-      'stack_high_gain': 'Dual Rectifier, Peavey 6505, EVH 5150 III, Soldano SLO-100',
+      'stack_marshall': 'JCM800, JCM900, Silver Jubilee, 1959 Plexi, Orange Tiny Terror',
+      'stack_high_gain': 'Dual Rectifier, Peavey 6505, EVH 5150 III, Soldano SLO-100, ENGL Powerball',
       'aco_fishman_boss': 'Fishman Loudbox Mini/Artist, Boss Acoustic Singer',
       'aco_marshall_fender': 'Marshall AS50D, Fender Acoustasonic / Acoustic Junior',
       'bass_ampeg_fender': 'Ampeg SVT / Rocket Bass, Fender Rumble 40/100/500',
       'bass_markbass_darkglass': 'Little Mark IV, Darkglass Microtubes, Aguilar Tone Hammer',
+      'util_eq': 'Boss GE-7 (7-Band), MXR 10-Band Graphic EQ',
+      'util_multifx': 'Cuvave Cube Baby, NUX MG-300, Zoom G1X Four, Line 6 POD Express, Valeton GP',
     };
 
     return map[id] ?? fallback;
+  }
+
+  String get sharePresetTooltip {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Share rig sheet';
+      case AppLanguage.de:
+        return 'Rig-Setup teilen';
+      case AppLanguage.fr:
+        return 'Partager le preset';
+      case AppLanguage.es:
+        return 'Compartir preset';
+      case AppLanguage.sr:
+        return 'Podeli podešavanja';
+    }
+  }
+
+  String get presetCopiedFeedback {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Rig preset copied to clipboard — ready to share!';
+      case AppLanguage.de:
+        return 'Rig-Preset in die Zwischenablage kopiert — bereit zum Teilen!';
+      case AppLanguage.fr:
+        return 'Preset copié dans le presse-papiers — prêt à partager !';
+      case AppLanguage.es:
+        return 'Preset copiado al portapapeles — ¡listo para compartir!';
+      case AppLanguage.sr:
+        return 'Podešavanja tona kopirana u clipboard — spremno za deljenje!';
+    }
+  }
+
+  // --- TWEAK & SAVE + LIČNE BELEŠKE ---
+
+  String get tweakHint {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Tap any knob or pedal LED to fine-tune';
+      case AppLanguage.de:
+        return 'Tippe auf einen Regler oder Pedal-LED zum Feinabstimmen';
+      case AppLanguage.fr:
+        return 'Touchez un potard ou la LED pour ajuster';
+      case AppLanguage.es:
+        return 'Toca cualquier perilla o LED para ajustar';
+      case AppLanguage.sr:
+        return 'Dodirni bilo koji potenciometar ili LED za fino podešavanje';
+    }
+  }
+
+  String get personalNoteTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'PERSONAL NOTE';
+      case AppLanguage.de:
+        return 'PERSÖNLICHE NOTIZ';
+      case AppLanguage.fr:
+        return 'NOTE PERSONNELLE';
+      case AppLanguage.es:
+        return 'NOTA PERSONAL';
+      case AppLanguage.sr:
+        return 'LIČNA BELEŠKA';
+    }
+  }
+
+  String get addPersonalNotePlaceholder {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Add a note (e.g. Capo 2nd fret, play on neck pickup)...';
+      case AppLanguage.de:
+        return 'Notiz hinzufügen (z. B. Kapo 2. Bund, Neck-Pickup)...';
+      case AppLanguage.fr:
+        return 'Ajouter une note (ex. Capo 2e case, micro manche)...';
+      case AppLanguage.es:
+        return 'Añadir una nota (ej. Cejilla traste 2, pastilla mástil)...';
+      case AppLanguage.sr:
+        return 'Dodaj belešku (npr. kapodaster 2. prag, neck pickup)...';
+    }
+  }
+
+  String get editPersonalNoteTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Personal Note';
+      case AppLanguage.de:
+        return 'Persönliche Notiz';
+      case AppLanguage.fr:
+        return 'Note personnelle';
+      case AppLanguage.es:
+        return 'Nota personal';
+      case AppLanguage.sr:
+        return 'Lična beleška';
+    }
+  }
+
+  String get presetChangesSavedFeedback {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Changes saved to preset';
+      case AppLanguage.de:
+        return 'Änderungen im Preset gespeichert';
+      case AppLanguage.fr:
+        return 'Modifications enregistrées';
+      case AppLanguage.es:
+        return 'Cambios guardados en el preset';
+      case AppLanguage.sr:
+        return 'Izmene sačuvane u presetu';
+    }
+  }
+
+  String get applyBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Apply';
+      case AppLanguage.de:
+        return 'Übernehmen';
+      case AppLanguage.fr:
+        return 'Appliquer';
+      case AppLanguage.es:
+        return 'Aplicar';
+      case AppLanguage.sr:
+        return 'Primeni';
+    }
+  }
+
+  // --- BACKUP & RESTORE (JSON) ---
+
+  String get backupRestoreTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'BACKUP & RESTORE';
+      case AppLanguage.de:
+        return 'BACKUP & WIEDERHERSTELLUNG';
+      case AppLanguage.fr:
+        return 'SAUVEGARDE & RESTAURATION';
+      case AppLanguage.es:
+        return 'COPIA Y RESTAURACIÓN';
+      case AppLanguage.sr:
+        return 'BACKUP & RESTORE';
+    }
+  }
+
+  String backupSummary(int gearCount, int presetCount) {
+    switch (language) {
+      case AppLanguage.en:
+        return '$gearCount gear items • $presetCount saved presets';
+      case AppLanguage.de:
+        return '$gearCount Geräte • $presetCount gespeicherte Presets';
+      case AppLanguage.fr:
+        return '$gearCount équipements • $presetCount presets enregistrés';
+      case AppLanguage.es:
+        return '$gearCount equipos • $presetCount presets guardados';
+      case AppLanguage.sr:
+        return '$gearCount uređaja • $presetCount sačuvanih preseta';
+    }
+  }
+
+  String get exportJsonBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Export JSON';
+      case AppLanguage.de:
+        return 'JSON exportieren';
+      case AppLanguage.fr:
+        return 'Exporter JSON';
+      case AppLanguage.es:
+        return 'Exportar JSON';
+      case AppLanguage.sr:
+        return 'Export JSON';
+    }
+  }
+
+  String get importJsonBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Import JSON';
+      case AppLanguage.de:
+        return 'JSON importieren';
+      case AppLanguage.fr:
+        return 'Importer JSON';
+      case AppLanguage.es:
+        return 'Importar JSON';
+      case AppLanguage.sr:
+        return 'Import JSON';
+    }
+  }
+
+  String get backupCopiedFeedback {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Backup JSON copied to clipboard!';
+      case AppLanguage.de:
+        return 'Backup-JSON in die Zwischenablage kopiert!';
+      case AppLanguage.fr:
+        return 'Sauvegarde JSON copiée dans le presse-papiers !';
+      case AppLanguage.es:
+        return '¡Backup JSON copiado al portapapeles!';
+      case AppLanguage.sr:
+        return 'Backup JSON kopiran u clipboard!';
+    }
+  }
+
+  String get importBackupDialogTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Import Backup (JSON)';
+      case AppLanguage.de:
+        return 'Backup importieren (JSON)';
+      case AppLanguage.fr:
+        return 'Importer une sauvegarde (JSON)';
+      case AppLanguage.es:
+        return 'Importar copia (JSON)';
+      case AppLanguage.sr:
+        return 'Uvoz backup-a (JSON)';
+    }
+  }
+
+  String get pasteFromClipboardBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Paste from clipboard';
+      case AppLanguage.de:
+        return 'Aus Zwischenablage einfügen';
+      case AppLanguage.fr:
+        return 'Coller du presse-papiers';
+      case AppLanguage.es:
+        return 'Pegar del portapapeles';
+      case AppLanguage.sr:
+        return 'Nalepi iz clipboard-a';
+    }
+  }
+
+  String get importMergeBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Merge';
+      case AppLanguage.de:
+        return 'Zusammenführen';
+      case AppLanguage.fr:
+        return 'Fusionner';
+      case AppLanguage.es:
+        return 'Combinar';
+      case AppLanguage.sr:
+        return 'Spoji';
+    }
+  }
+
+  String get importReplaceBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Replace All';
+      case AppLanguage.de:
+        return 'Alles ersetzen';
+      case AppLanguage.fr:
+        return 'Tout remplacer';
+      case AppLanguage.es:
+        return 'Reemplazar todo';
+      case AppLanguage.sr:
+        return 'Zameni sve';
+    }
+  }
+
+  String get invalidBackupJsonError {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Invalid RigMaster backup JSON.';
+      case AppLanguage.de:
+        return 'Ungültiges RigMaster-Backup-JSON.';
+      case AppLanguage.fr:
+        return 'JSON de sauvegarde RigMaster invalide.';
+      case AppLanguage.es:
+        return 'JSON de copia de RigMaster inválido.';
+      case AppLanguage.sr:
+        return 'Neispravan RigMaster backup JSON.';
+    }
+  }
+
+  String backupRestoredFeedback(int gearCount, int presetCount) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Restored $gearCount gear items and $presetCount presets!';
+      case AppLanguage.de:
+        return '$gearCount Geräte und $presetCount Presets wiederhergestellt!';
+      case AppLanguage.fr:
+        return '$gearCount équipements et $presetCount presets restaurés !';
+      case AppLanguage.es:
+        return '¡$gearCount equipos y $presetCount presets restaurados!';
+      case AppLanguage.sr:
+        return 'Učitano $gearCount uređaja i $presetCount preseta!';
+    }
   }
 }

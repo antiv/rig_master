@@ -179,6 +179,18 @@ class ControlSetting {
   String localizedSelectedOption(AppLanguage lang) =>
       I18nService.instance.localizeControlOption(selectedOption, lang);
 
+  ControlSetting copyWith({
+    double? numericValue,
+    String? selectedOption,
+  }) =>
+      ControlSetting(
+        controlId: controlId,
+        label: label,
+        type: type,
+        numericValue: (numericValue ?? this.numericValue).clamp(0.0, 10.0),
+        selectedOption: selectedOption ?? this.selectedOption,
+      );
+
   Map<String, dynamic> toJson() => {
         'controlId': controlId,
         'label': label,
@@ -231,6 +243,23 @@ class GearSetup {
   String localizedGearName(AppLanguage lang) =>
       I18nService.instance.localizeGearName(gearName, lang);
 
+  GearSetup copyWith({
+    List<ControlSetting>? settings,
+    bool? isActive,
+    SignalPlacement? placement,
+    String? tip,
+  }) =>
+      GearSetup(
+        gearId: gearId,
+        gearName: gearName,
+        category: category,
+        subType: subType,
+        settings: settings ?? this.settings,
+        isActive: isActive ?? this.isActive,
+        placement: placement ?? this.placement,
+        tip: tip ?? this.tip,
+      );
+
   Map<String, dynamic> toJson() => {
         'gearId': gearId,
         'gearName': gearName,
@@ -281,6 +310,19 @@ class SongSectionPreset {
   final GearSetup ampSetup;
   final List<GearSetup> pedalSetups;
 
+  SongSectionPreset copyWith({
+    GearSetup? guitarSetup,
+    GearSetup? ampSetup,
+    List<GearSetup>? pedalSetups,
+  }) =>
+      SongSectionPreset(
+        sectionName: sectionName,
+        description: description,
+        guitarSetup: guitarSetup ?? this.guitarSetup,
+        ampSetup: ampSetup ?? this.ampSetup,
+        pedalSetups: pedalSetups ?? this.pedalSetups,
+      );
+
   Map<String, dynamic> toJson() => {
         'sectionName': sectionName,
         'description': description,
@@ -327,6 +369,7 @@ class SongRigPreset {
     this.isAiGenerated = true,
     this.aiProvider = 'Lokalni Algoritam',
     this.isFavorite = false,
+    this.userNotes = '',
   });
 
   final String id;
@@ -350,6 +393,9 @@ class SongRigPreset {
   final bool isAiGenerated;
   final String aiProvider;
   final bool isFavorite;
+
+  /// Lične beleške korisnika za ovaj preset (npr. kapodaster, štim, savet za probu).
+  final String userNotes;
 
   /// Deterministički određuje autentični tempo (BPM) i takt za poznate pesme ili žanrove.
   static ({int bpm, String timeSignature}) inferTempoAndMeter({
@@ -422,6 +468,8 @@ class SongRigPreset {
     PlayingEnvironment? playingEnvironment,
     int? tempoBpm,
     String? timeSignature,
+    List<SongSectionPreset>? sections,
+    String? userNotes,
   }) {
     return SongRigPreset(
       id: id,
@@ -432,7 +480,7 @@ class SongRigPreset {
       whyThisGear: whyThisGear,
       playingTips: playingTips,
       signalChain: signalChain,
-      sections: sections,
+      sections: sections ?? this.sections,
       createdAt: createdAt,
       tempoBpm: tempoBpm ?? this.tempoBpm,
       timeSignature: timeSignature ?? this.timeSignature,
@@ -441,6 +489,7 @@ class SongRigPreset {
       isAiGenerated: isAiGenerated,
       aiProvider: aiProvider,
       isFavorite: isFavorite ?? this.isFavorite,
+      userNotes: userNotes ?? this.userNotes,
     );
   }
 
@@ -462,6 +511,7 @@ class SongRigPreset {
         'isAiGenerated': isAiGenerated,
         'aiProvider': aiProvider,
         'isFavorite': isFavorite,
+        'userNotes': userNotes,
       };
 
   factory SongRigPreset.fromJson(Map<String, dynamic> json) {
@@ -510,6 +560,67 @@ class SongRigPreset {
       aiProvider: json['aiProvider'] as String? ??
           (isAi ? 'AI + Rig Match' : 'Lokalni Algoritam'),
       isFavorite: json['isFavorite'] as bool? ?? false,
+      userNotes: json['userNotes'] as String? ?? '',
     );
+  }
+
+  /// Formatira ceo preset u čitljiv tekst spreman za kopiranje i deljenje (WhatsApp, Notes, bend).
+  String formatShareableText([AppLanguage? lang]) {
+    final targetLang = lang ?? I18nService.instance.language;
+    final buf = StringBuffer();
+
+    final titleLine = artist.trim().isNotEmpty
+        ? '$artist — $songTitle'
+        : songTitle;
+    buf.writeln('🎸 $titleLine');
+    buf.writeln(
+      '🎵 $tuning  |  $tempoBpm BPM ($timeSignature)  |  ${playingEnvironment.shortLabel(targetLang)}',
+    );
+
+    if (signalChain.isNotEmpty) {
+      buf.writeln('');
+      buf.writeln('🔗 ${signalChain.join(' → ')}');
+    }
+
+    String formatVal(ControlSetting s) {
+      if (s.type == ControlType.knob) {
+        final v = s.numericValue;
+        final formatted = v == v.roundToDouble()
+            ? v.toStringAsFixed(0)
+            : v.toStringAsFixed(1);
+        return '${s.localizedLabel(targetLang)}: $formatted';
+      }
+      final opt = s.localizedSelectedOption(targetLang);
+      return '${s.localizedLabel(targetLang)}: $opt';
+    }
+
+    String formatGear(GearSetup setup, {String prefix = ''}) {
+      final name = setup.localizedGearName(targetLang);
+      if (!setup.isActive) {
+        return '$prefix$name [BYPASS]';
+      }
+      final vals = setup.settings.map(formatVal).join(', ');
+      return vals.isNotEmpty ? '$prefix$name — $vals' : '$prefix$name';
+    }
+
+    for (final section in sections) {
+      buf.writeln('');
+      buf.writeln('▸ ${section.sectionName}');
+      buf.writeln('  • ${formatGear(section.guitarSetup)}');
+      buf.writeln('  • ${formatGear(section.ampSetup)}');
+      for (final pedal in section.pedalSetups) {
+        final loc = pedal.placement == SignalPlacement.fxLoop ? '[FX Loop] ' : '';
+        buf.writeln('  • ${formatGear(pedal, prefix: loc)}');
+      }
+    }
+
+    if (userNotes.trim().isNotEmpty) {
+      buf.writeln('');
+      buf.writeln('📝 ${userNotes.trim()}');
+    }
+
+    buf.writeln('');
+    buf.write('— Dialed with RigMaster (https://antonijevic.rs)');
+    return buf.toString();
   }
 }

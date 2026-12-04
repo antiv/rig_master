@@ -17,6 +17,13 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
+    // Workaround za AGP 9.3.1 lint bag (NoSuchMethodError: List.removeLast na JDK 17)
+    // u third-party pluginima poput file_selector_android.
+    tasks.configureEach {
+        if (name == "lintVitalAnalyzeRelease") {
+            enabled = false
+        }
+    }
 }
 
 tasks.register<Delete>("clean") {

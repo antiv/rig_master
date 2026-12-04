@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../constants/gear_catalog.dart';
@@ -800,6 +800,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
   GearWizardSubtype? _selectedSubtype;
 
   // Polja za Custom unos
+  final _searchCtrl = TextEditingController();
   final _brandCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _subTypeCtrl = TextEditingController();
@@ -1105,6 +1106,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
   }
 
   Future<void> _identifyWithAi([String? queryOverride]) async {
+    if (_identifyingAi) return;
     final q = queryOverride ??
         '${_brandCtrl.text.trim()} ${_nameCtrl.text.trim()}'.trim();
     if (q.isEmpty) {
@@ -1166,6 +1168,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     _brandCtrl.dispose();
     _nameCtrl.dispose();
     _subTypeCtrl.dispose();
@@ -1267,6 +1270,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                             _selectedType = null;
                             _selectedSubtype = null;
                             _search = '';
+                            _searchCtrl.clear();
                             _updateDefaultCustomControls(cat);
                           });
                         },
@@ -1290,6 +1294,7 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
 
               if (!_customMode) ...[
                 TextField(
+                  controller: _searchCtrl,
                   onChanged: (v) => setState(() => _search = v),
                   decoration: InputDecoration(
                     hintText: i18n.searchPlaceholder,
@@ -1297,7 +1302,10 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                     suffixIcon: _search.isNotEmpty
                         ? IconButton(
                             icon: const Icon(LucideIcons.x, size: 16),
-                            onPressed: () => setState(() => _search = ''),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _search = '');
+                            },
                           )
                         : null,
                   ),

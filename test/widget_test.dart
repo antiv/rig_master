@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +10,7 @@ import 'package:rig_master/models/rig_preset.dart';
 import 'package:rig_master/models/tuning_preset.dart';
 import 'package:rig_master/screens/home_screen.dart';
 import 'package:rig_master/services/i18n_service.dart';
+import 'package:rig_master/services/review_prompt.dart';
 import 'package:rig_master/services/storage_service.dart';
 import 'package:rig_master/services/tone_engine_service.dart';
 import 'package:rig_master/theme.dart';
@@ -670,12 +671,537 @@ void main() {
         ),
         findsOneWidget,
       );
+      // Klik na kantu otvara dijalog za potvrdu; Otkaži zadržava preset
       await tester.tap(find.byIcon(LucideIcons.trash2));
+      await tester.pumpAndSettle();
+      expect(find.text(I18nService.instance.deletePresetTitle), findsOneWidget);
+
+      await tester.tap(find.text(I18nService.instance.cancelBtn));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(ListTile),
+          matching: find.text('Enter Sandman'),
+        ),
+        findsOneWidget,
+      );
+
+      // Potvrda brisanja briše preset -> broj pada na 4, search nestaje i preostala 4 se vide
+      await tester.tap(find.byIcon(LucideIcons.trash2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(I18nService.instance.deleteBtn));
       await tester.pumpAndSettle();
 
       expect(searchField, findsNothing);
       expect(find.text('Comfortably Numb'), findsOneWidget);
       expect(find.text('Enter Sandman'), findsNothing);
+    });
+  });
+
+  group('ToneEngine LLM Deduplication & Cache', () {
+    setUp(() {
+      ToneEngineService.clearLlmCache();
+      ToneEngineService.debugLlmTransport = null;
+    });
+
+    tearDown(() {
+      ToneEngineService.clearLlmCache();
+      ToneEngineService.debugLlmTransport = null;
+    });
+
+    test('deduplikuje paralelne i ponovljene generatePreset pozive za istu pesmu',
+        () async {
+      var transportCalls = 0;
+      ToneEngineService.debugLlmTransport = (prompt) async {
+        transportCalls++;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        return (
+          data: <String, dynamic>{
+            'songTitle': 'Comfortably Numb',
+            'artist': 'Pink Floyd',
+            'genreOrVibe': 'Progressive Rock',
+            'tuning': 'E Standard (EADGBE)',
+            'tempoBpm': 63,
+            'timeSignature': '4/4',
+            'whyThisGear': 'Strat clarity.',
+            'gainStagingStrategy': 'Clean amp + drive.',
+            'playingTips': 'Wide vibrato.',
+            'sections': [
+              {
+                'sectionName': 'Solo',
+                'description': 'Lead tone',
+                'guitar': {
+                  'id': 'gtr_fender_strat_sss',
+                  'settings': {'volume': 10.0},
+                },
+                'amp': {
+                  'id': 'amp_boss_katana',
+                  'settings': {'gain': 5.0},
+                },
+                'pedals': const [],
+              },
+            ],
+          },
+          provider: 'MATE AI',
+        );
+      };
+
+      final starter = defaultStarterGear();
+      final engineA = ToneEngineService();
+      final engineB = ToneEngineService();
+
+      // Paralelni pozivi za istu pesmu -> samo 1 transport poziv
+      final results = await Future.wait([
+        engineA.generatePreset(
+          songQuery: 'Pink Floyd - Comfortably Numb',
+          availableGear: starter,
+        ),
+        engineB.generatePreset(
+          songQuery: '  pink floyd - comfortably numb  ',
+          availableGear: starter,
+        ),
+      ]);
+      expect(transportCalls, 1);
+      expect(results[0].songTitle, 'Comfortably Numb');
+      expect(results[1].songTitle, 'Comfortably Numb');
+
+      // Ponovljeni poziv iz keša -> i dalje 1 transport poziv
+      final cached = await engineA.generatePreset(
+        songQuery: 'Pink Floyd - Comfortably Numb',
+        availableGear: starter,
+      );
+      expect(transportCalls, 1);
+      expect(cached.songTitle, 'Comfortably Numb');
+    });
+
+    test('deduplikuje paralelne i ponovljene identifyGearSpecs pozive', () async {
+      var transportCalls = 0;
+      ToneEngineService.debugLlmTransport = (prompt) async {
+        transportCalls++;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        return (
+          data: <String, dynamic>{
+            'brand': 'Ibanez',
+            'name': 'Tube Screamer TS808',
+            'subType': 'Overdrive Pedal',
+            'description': 'Classic mid-hump overdrive.',
+            'controls': [
+              {'id': 'overdrive', 'label': 'Overdrive', 'type': 'knob'},
+              {'id': 'tone', 'label': 'Tone', 'type': 'knob'},
+              {'id': 'level', 'label': 'Level', 'type': 'knob'},
+            ],
+          },
+          provider: 'MATE AI',
+        );
+      };
+
+      final engineA = ToneEngineService();
+      final engineB = ToneEngineService();
+
+      final results = await Future.wait([
+        engineA.identifyGearSpecs(
+          query: 'Ibanez TS808',
+          category: GearCategory.pedal,
+        ),
+        engineB.identifyGearSpecs(
+          query: '  ibanez ts808 ',
+          category: GearCategory.pedal,
+        ),
+      ]);
+      expect(transportCalls, 1);
+      expect(results[0].name, 'Tube Screamer TS808');
+      expect(results[1].name, 'Tube Screamer TS808');
+
+      final cached = await engineA.identifyGearSpecs(
+        query: 'Ibanez TS808',
+        category: GearCategory.pedal,
+      );
+      expect(transportCalls, 1);
+      expect(cached.controls.length, 3);
+    });
+  });
+
+  group('MATE Client ID & Request Payload', () {
+    setUp(() {
+      StorageService.clearCachedClientId();
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    tearDown(() {
+      StorageService.clearCachedClientId();
+    });
+
+    test('generiše stabilan anonimni clientId sa prefiksom platforme', () async {
+      final storage = StorageService();
+      final firstId = await storage.getOrCreateClientId();
+
+      expect(
+        firstId,
+        matches(
+          RegExp(
+            r'^rm_(ios|android|web|macos|windows|linux|fuchsia)_'
+            r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+          ),
+        ),
+      );
+
+      // Isti ID iz in-memory keša
+      expect(await storage.getOrCreateClientId(), firstId);
+
+      // Isti ID i nakon čišćenja in-memory keša (čita iz SharedPreferences)
+      StorageService.clearCachedClientId();
+      expect(await storage.getOrCreateClientId(), firstId);
+    });
+
+    test('buildMateRequest šalje user, X-MATE-Conversation-Id i čist prompt', () {
+      final request = ToneEngineService.buildMateRequest(
+        token: 'test-token',
+        prompt: 'TASK: PRESET\nsong: "Enter Sandman"',
+        conversationId: 'rig_123456',
+        clientId: 'rm_ios_550e8400-e29b-41d4-a716-446655440000',
+      );
+
+      expect(request.headers['Authorization'], 'Bearer test-token');
+      expect(request.headers['Content-Type'], 'application/json');
+      expect(request.headers['X-MATE-Conversation-Id'], 'rig_123456');
+
+      expect(request.data['user'], 'rm_ios_550e8400-e29b-41d4-a716-446655440000');
+      expect(request.data['stream'], false);
+      final messages = request.data['messages'] as List<dynamic>;
+      expect(messages.length, 1);
+      expect(
+        (messages.first as Map<String, dynamic>)['content'],
+        'TASK: PRESET\nsong: "Enter Sandman"',
+      );
+
+      final withoutUser = ToneEngineService.buildMateRequest(
+        token: 'test-token',
+        prompt: 'TASK: PRESET',
+        conversationId: 'rig_999',
+        clientId: null,
+      );
+      expect(withoutUser.data.containsKey('user'), isFalse);
+    });
+  });
+
+  group('Catalog v1.1 & Shareable Rig Sheet', () {
+    test('prošireni katalog ima preko 110 modela i svi wizard ID-evi su validni', () {
+      expect(kBuiltInGearCatalog.length, greaterThanOrEqualTo(110));
+      final catalogIds = kBuiltInGearCatalog.map((g) => g.id).toSet();
+      expect(catalogIds.length, kBuiltInGearCatalog.length);
+
+      // Ključni uređaji iz MATE statistike i moderni modeleri
+      for (final expectedId in const [
+        'amp_fender_champion_25',
+        'amp_marshall_mg15',
+        'amp_roland_cube_20gx',
+        'amp_line6_spider_v30',
+        'amp_line6_hx_stomp',
+        'amp_ik_tonex_one',
+        'gtr_harley_benton_te20hh',
+        'gtr_sqoe_seib300',
+        'gtr_ibanez_gio_grg170dx',
+        'pdl_boss_ge7',
+        'pdl_mxr_10band_eq',
+        'pdl_boss_ds2',
+        'pdl_cuvave_cube_baby',
+        'pdl_nux_mg300',
+      ]) {
+        expect(catalogIds.contains(expectedId), isTrue, reason: 'Missing $expectedId');
+      }
+
+      // Svaki itemId u wizard-u mora postojati u katalogu
+      for (final category in GearCategory.values) {
+        for (final type in wizardStepsForCategory(category)) {
+          for (final sub in type.subtypes) {
+            for (final id in sub.itemIds) {
+              expect(
+                catalogIds.contains(id),
+                isTrue,
+                reason: 'Wizard subtype ${sub.id} references unknown itemId $id',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('formatShareableText generiše čitljiv rig sheet sa sekcijama, bypass i FX Loop oznakama', () {
+      final preset = SongRigPreset(
+        id: 'test_share',
+        songTitle: 'Comfortably Numb',
+        artist: 'Pink Floyd',
+        genreOrVibe: 'Progressive Rock',
+        tuning: 'E Standard (EADGBE)',
+        tempoBpm: 63,
+        timeSignature: '4/4',
+        whyThisGear: 'Strat + Big Muff + Delay.',
+        playingTips: 'Wide vibrato.',
+        signalChain: const [
+          'Fender Stratocaster (SSS)',
+          'Big Muff Pi',
+          'Boss Katana (Input)',
+          'Boss DD-8 (FX Loop)',
+        ],
+        sections: [
+          SongSectionPreset(
+            sectionName: 'Solo',
+            description: 'Singing lead tone',
+            guitarSetup: const GearSetup(
+              gearId: 'gtr_fender_strat_sss',
+              gearName: 'Fender Stratocaster (SSS)',
+              category: GearCategory.guitar,
+              subType: 'Single-Coil (SSS)',
+              placement: SignalPlacement.guitar,
+              settings: [
+                ControlSetting(
+                  controlId: 'pickup',
+                  label: 'Pickup',
+                  type: ControlType.selector,
+                  selectedOption: '1: Bridge',
+                ),
+                ControlSetting(
+                  controlId: 'volume',
+                  label: 'Volume',
+                  type: ControlType.knob,
+                  numericValue: 10.0,
+                ),
+              ],
+            ),
+            ampSetup: const GearSetup(
+              gearId: 'amp_boss_katana',
+              gearName: 'Boss Katana 50',
+              category: GearCategory.amp,
+              subType: 'Modeling Combo',
+              placement: SignalPlacement.amp,
+              settings: [
+                ControlSetting(
+                  controlId: 'gain',
+                  label: 'Gain',
+                  type: ControlType.knob,
+                  numericValue: 5.5,
+                ),
+              ],
+            ),
+            pedalSetups: const [
+              GearSetup(
+                gearId: 'pdl_ehx_big_muff',
+                gearName: 'Big Muff Pi',
+                category: GearCategory.pedal,
+                subType: 'Fuzz',
+                isActive: true,
+                placement: SignalPlacement.frontOfAmp,
+                settings: [
+                  ControlSetting(
+                    controlId: 'sustain',
+                    label: 'Sustain',
+                    type: ControlType.knob,
+                    numericValue: 7.0,
+                  ),
+                ],
+              ),
+              GearSetup(
+                gearId: 'pdl_boss_dd8',
+                gearName: 'Boss DD-8',
+                category: GearCategory.pedal,
+                subType: 'Delay',
+                isActive: true,
+                placement: SignalPlacement.fxLoop,
+                settings: [
+                  ControlSetting(
+                    controlId: 'level',
+                    label: 'Level',
+                    type: ControlType.knob,
+                    numericValue: 4.5,
+                  ),
+                ],
+              ),
+              GearSetup(
+                gearId: 'pdl_ibanez_ts9',
+                gearName: 'Ibanez TS9',
+                category: GearCategory.pedal,
+                subType: 'Overdrive',
+                isActive: false,
+                placement: SignalPlacement.frontOfAmp,
+                settings: [],
+              ),
+            ],
+          ),
+        ],
+        createdAt: DateTime(2026, 12, 3),
+        playingEnvironment: PlayingEnvironment.bedroom,
+      );
+
+      final text = preset.formatShareableText(AppLanguage.en);
+      expect(text, contains('Pink Floyd — Comfortably Numb'));
+      expect(text, contains('E Standard (EADGBE)'));
+      expect(text, contains('63 BPM (4/4)'));
+      expect(text, contains('Fender Stratocaster (SSS) → Big Muff Pi'));
+      expect(text, contains('▸ Solo'));
+      expect(text, contains('Gain: 5.5'));
+      expect(text, contains('[FX Loop] Boss DD-8'));
+      expect(text, contains('Ibanez TS9 [BYPASS]'));
+      expect(text, contains('Dialed with RigMaster'));
+    });
+  });
+
+  group('In-App Review Prompt', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test('shouldAskForReview poštuje minimalan broj preseta, dana i alreadyAsked', () {
+      final firstSeen = DateTime(2026, 12, 1, 10, 0);
+
+      // Premalo preseta
+      expect(
+        shouldAskForReview(
+          presetCount: minPresetsForReview - 1,
+          firstSeen: firstSeen,
+          alreadyAsked: false,
+          now: firstSeen.add(const Duration(days: minDaysForReview + 1)),
+        ),
+        isFalse,
+      );
+
+      // Premalo dana
+      expect(
+        shouldAskForReview(
+          presetCount: minPresetsForReview,
+          firstSeen: firstSeen,
+          alreadyAsked: false,
+          now: firstSeen.add(const Duration(days: minDaysForReview - 1)),
+        ),
+        isFalse,
+      );
+
+      // Već pitano
+      expect(
+        shouldAskForReview(
+          presetCount: minPresetsForReview + 5,
+          firstSeen: firstSeen,
+          alreadyAsked: true,
+          now: firstSeen.add(const Duration(days: 10)),
+        ),
+        isFalse,
+      );
+
+      // firstSeen je null
+      expect(
+        shouldAskForReview(
+          presetCount: minPresetsForReview + 5,
+          firstSeen: null,
+          alreadyAsked: false,
+          now: firstSeen.add(const Duration(days: 10)),
+        ),
+        isFalse,
+      );
+
+      // Svi uslovi ispunjeni -> true
+      expect(
+        shouldAskForReview(
+          presetCount: minPresetsForReview,
+          firstSeen: firstSeen,
+          alreadyAsked: false,
+          now: firstSeen.add(const Duration(days: minDaysForReview)),
+        ),
+        isTrue,
+      );
+    });
+
+    test('recordPresetGenerated beleži firstSeen i uvećava brojač preseta', () async {
+      final t0 = DateTime(2026, 12, 1, 12, 0);
+      final t1 = DateTime(2026, 12, 4, 12, 0);
+
+      await recordPresetGenerated(now: t0);
+      await recordPresetGenerated(now: t1);
+      await recordPresetGenerated(now: t1);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('rig_master_review_first_seen'), t0.toIso8601String());
+      expect(prefs.getInt('rig_master_review_preset_count'), 3);
+    });
+  });
+
+  group('Tweak & Save, Personal Notes & JSON Backup/Restore', () {
+    test('userNotes i izmenjene kontrole preživljavaju JSON round-trip i ulaze u share tekst', () {
+      final starter = defaultStarterGear();
+      final engine = ToneEngineService();
+      final preset = engine.buildAlgorithmicPreset(
+        songQuery: 'Pink Floyd - Comfortably Numb',
+        guitars: starter.where((g) => g.category == GearCategory.guitar).toList(),
+        amps: starter.where((g) => g.category == GearCategory.amp).toList(),
+        pedals: starter.where((g) => g.category == GearCategory.pedal).toList(),
+      );
+
+      final firstSec = preset.sections.first;
+      final tweakedAmpSettings = firstSec.ampSetup.settings
+          .map((s) => s.controlId == 'gain' ? s.copyWith(numericValue: 7.5) : s)
+          .toList();
+      final updatedSections = [
+        firstSec.copyWith(
+          ampSetup: firstSec.ampSetup.copyWith(settings: tweakedAmpSettings),
+        ),
+        ...preset.sections.skip(1),
+      ];
+      final tweaked = preset.copyWith(
+        sections: updatedSections,
+        userNotes: 'Kapodaster na 2. pragu, svirati na neck pickupu.',
+      );
+
+      final roundTripped = SongRigPreset.fromJson(tweaked.toJson());
+      expect(
+        roundTripped.userNotes,
+        'Kapodaster na 2. pragu, svirati na neck pickupu.',
+      );
+      final gainSetting = roundTripped.sections.first.ampSetup.settings
+          .firstWhere((s) => s.controlId == 'gain');
+      expect(gainSetting.numericValue, 7.5);
+      expect(
+        roundTripped.formatShareableText(AppLanguage.sr),
+        contains('Kapodaster na 2. pragu'),
+      );
+    });
+
+    test('exportBackupJson, parseBackupJson i mergeBackup rade round-trip i deduplikuju po ID-u', () {
+      final starter = defaultStarterGear();
+      final engine = ToneEngineService();
+      final p1 = engine.buildAlgorithmicPreset(
+        songQuery: 'Metallica - Enter Sandman',
+        guitars: starter.where((g) => g.category == GearCategory.guitar).toList(),
+        amps: starter.where((g) => g.category == GearCategory.amp).toList(),
+        pedals: starter.where((g) => g.category == GearCategory.pedal).toList(),
+      ).copyWith(userNotes: 'Drop D test');
+
+      final jsonStr = StorageService.exportBackupJson(
+        gear: starter.take(3).toList(),
+        presets: [p1],
+      );
+
+      final parsed = StorageService.parseBackupJson(jsonStr);
+      expect(parsed.gear.length, 3);
+      expect(parsed.presets.length, 1);
+      expect(parsed.presets.first.userNotes, 'Drop D test');
+
+      // Merge ne duplira postojeće ID-eve
+      final merged = StorageService.mergeBackup(
+        existingGear: starter.take(2).toList(),
+        existingPresets: [p1],
+        importedGear: parsed.gear,
+        importedPresets: parsed.presets,
+      );
+      expect(merged.gear.length, 3);
+      expect(merged.presets.length, 1);
+
+      // Neispravan JSON baca FormatException
+      expect(
+        () => StorageService.parseBackupJson('not json'),
+        throwsFormatException,
+      );
+      expect(
+        () => StorageService.parseBackupJson('{"foo": 123}'),
+        throwsFormatException,
+      );
     });
   });
 }

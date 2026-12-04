@@ -1,17 +1,29 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../models/gear_item.dart';
+import '../models/rig_preset.dart';
 import '../services/i18n_service.dart';
+import '../services/storage_service.dart';
 import '../services/tone_engine_service.dart';
 import '../theme.dart';
 
 /// Prikazuje moderan bottom sheet sa dva taba: "Pomoć i uputstvo" i "O aplikaciji"
-/// uključujući verziju, "Powered by MATE" i link na sajt https://antonijevic.rs.
+/// uključujući verziju, "Powered by MATE", Backup/Restore i link na https://antonijevic.rs.
 Future<void> showAboutHelpSheet(
   BuildContext context, {
   int initialTab = 0,
+  List<GearItem> userGear = const [],
+  List<SongRigPreset> savedPresets = const [],
+  Future<void> Function(List<GearItem> gear, List<SongRigPreset> presets)?
+      onRestoreBackup,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -21,14 +33,28 @@ Future<void> showAboutHelpSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
     ),
-    builder: (context) => _AboutHelpSheet(initialTab: initialTab),
+    builder: (context) => _AboutHelpSheet(
+      initialTab: initialTab,
+      userGear: userGear,
+      savedPresets: savedPresets,
+      onRestoreBackup: onRestoreBackup,
+    ),
   );
 }
 
 class _AboutHelpSheet extends StatefulWidget {
-  const _AboutHelpSheet({this.initialTab = 0});
+  const _AboutHelpSheet({
+    this.initialTab = 0,
+    this.userGear = const [],
+    this.savedPresets = const [],
+    this.onRestoreBackup,
+  });
 
   final int initialTab;
+  final List<GearItem> userGear;
+  final List<SongRigPreset> savedPresets;
+  final Future<void> Function(List<GearItem> gear, List<SongRigPreset> presets)?
+      onRestoreBackup;
 
   @override
   State<_AboutHelpSheet> createState() => _AboutHelpSheetState();
@@ -58,6 +84,99 @@ class _AboutHelpSheetState extends State<_AboutHelpSheet>
   Future<void> _openWebsite() async {
     final uri = Uri.parse(_websiteUrl);
     await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Rect? _shareOrigin() {
+    final box = context.findRenderObject() as RenderBox?;
+    return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  Future<void> _exportBackup() async {
+    final i18n = I18nService.instance;
+    final messenger = ScaffoldMessenger.of(context);
+    final origin = _shareOrigin();
+    try {
+      final jsonText = StorageService.exportBackupJson(
+        gear: widget.userGear,
+        presets: widget.savedPresets,
+      );
+      final now = DateTime.now();
+      final stamp =
+          '${now.year.toString().padLeft(4, '0')}-'
+          '${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}';
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/rig-master-backup-$stamp.json');
+      await file.writeAsString(jsonText);
+
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/json')],
+          sharePositionOrigin: origin,
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(i18n.invalidBackupJsonError),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _importBackupFromFile() async {
+    final i18n = I18nService.instance;
+    final messenger = ScaffoldMessenger.of(context);
+
+    const typeGroup = XTypeGroup(
+      label: 'JSON',
+      extensions: ['json'],
+      mimeTypes: ['application/json'],
+      uniformTypeIdentifiers: ['public.json'],
+    );
+    final file = await openFile(acceptedTypeGroups: const [typeGroup]);
+    if (file == null || widget.onRestoreBackup == null) return;
+
+    try {
+      final content = await file.readAsString();
+      final parsed = StorageService.parseBackupJson(content);
+      final merged = StorageService.mergeBackup(
+        existingGear: widget.userGear,
+        existingPresets: widget.savedPresets,
+        importedGear: parsed.gear,
+        importedPresets: parsed.presets,
+      );
+      await widget.onRestoreBackup!(merged.gear, merged.presets);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            i18n.backupRestoredFeedback(
+              merged.gear.length,
+              merged.presets.length,
+            ),
+          ),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } on FormatException {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(i18n.invalidBackupJsonError),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(i18n.invalidBackupJsonError),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -427,6 +546,86 @@ class _AboutHelpSheetState extends State<_AboutHelpSheet>
           ),
         ),
         const SizedBox(height: 16),
+
+        // Backup & Restore (JSON)
+        if (widget.onRestoreBackup != null) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: RigColors.bgCard,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: RigColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      LucideIcons.hardDriveDownload,
+                      size: 16,
+                      color: RigColors.amberLight,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      i18n.backupRestoreTitle,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: RigColors.amberLight,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  i18n.backupSummary(
+                    widget.userGear.length,
+                    widget.savedPresets.length,
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: RigColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _exportBackup,
+                        icon: const Icon(LucideIcons.share2, size: 15),
+                        label: Text(
+                          i18n.exportJsonBtn,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: _importBackupFromFile,
+                        icon: const Icon(LucideIcons.folderOpen, size: 15),
+                        label: Text(
+                          i18n.importJsonBtn,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
 
         // Garancija privatnosti
         Container(

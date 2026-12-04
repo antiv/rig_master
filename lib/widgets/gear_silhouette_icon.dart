@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/gear_item.dart';
 import '../theme.dart';
 
@@ -245,8 +245,10 @@ class _GearSilhouettePainter extends CustomPainter {
       // =======================================================================
       case 'amp_practice_modeling':
       case 'prac_boss_yamaha':
+      case 'prac_marshall_blackstar':
         _drawPracticeAmp(canvas, fillPaint, strokePaint, detailPaint, detailFill, wirelessWave: false);
       case 'prac_spark_fender':
+      case 'prac_modelers':
         _drawPracticeAmp(canvas, fillPaint, strokePaint, detailPaint, detailFill, wirelessWave: true);
       case 'amp_combo_stage':
       case 'combo_fender':
@@ -302,8 +304,10 @@ class _GearSilhouettePainter extends CustomPainter {
       case 'util_wah_pitch':
         _drawWahPedal(canvas, fillPaint, strokePaint, detailPaint, detailFill);
       case 'util_comp_gate':
+      case 'util_eq':
         _drawStompboxPedal(canvas, fillPaint, strokePaint, detailPaint, detailFill, mode: 'compressor');
       case 'util_di_preamp':
+      case 'util_multifx':
         _drawDiPreampPedal(canvas, fillPaint, strokePaint, detailPaint, detailFill);
       default:
         _drawRotatedGuitar(canvas, () {
