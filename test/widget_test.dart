@@ -14,6 +14,7 @@ import 'package:rig_master/screens/home_screen.dart';
 import 'package:rig_master/services/i18n_service.dart';
 import 'package:rig_master/services/review_prompt.dart';
 import 'package:rig_master/services/storage_service.dart';
+import 'package:rig_master/services/store_partner_service.dart';
 import 'package:rig_master/services/tone_engine_service.dart';
 import 'package:rig_master/theme.dart';
 import 'package:rig_master/widgets/rig_card_share_sheet.dart';
@@ -1366,6 +1367,145 @@ void main() {
       expect(find.text('Dialed with RigMaster'), findsOneWidget);
       expect(find.text('Share PNG Image'), findsOneWidget);
       expect(find.byType(RotaryKnob), findsWidgets);
+    });
+  });
+
+  group('Regional Store Partners & Affiliate / B2B Links', () {
+    setUp(() {
+      StorePartnerService.instance.resetForTesting();
+    });
+
+    test('podrazumevano su sve prodavnice isključene i uključuju se jedna po jedna po zoni', () async {
+      SharedPreferences.setMockInitialValues({});
+      final svc = StorePartnerService.instance;
+      final ts9 = kBuiltInGearCatalog.firstWhere((g) => g.id == 'pdl_ibanez_ts9');
+
+      // Podrazumevano (dok se ne uključi nijedna u partners.json): linkovi se ne prikazuju nigde
+      expect(svc.hasAnyEnabledPartner, isFalse);
+      expect(svc.activePartner(deviceCountryCode: 'DE'), isNull);
+      expect(svc.activePartner(deviceCountryCode: 'US'), isNull);
+      expect(svc.activePartner(deviceCountryCode: 'RS'), isNull);
+      expect(
+        svc.resolveOfferForGear(ts9, placement: 'preset_upgrade', deviceCountryCode: 'DE'),
+        isNull,
+      );
+
+      // Uključimo SAMO EU (Thomann): korisnici u DE/FR vide Thomann, ali US/BR/RS NE vide linkove!
+      svc.applyPartnerConfigJson('''
+      {
+        "schemaVersion": 1,
+        "markets": {
+          "EU": {
+            "storeName": "Thomann",
+            "searchUrlTemplate": "https://www.thomann.de/intl/search_dir.html?sw={query}&affid=1234",
+            "enabled": true
+          }
+        }
+      }
+      ''');
+
+      expect(svc.hasAnyEnabledPartner, isTrue);
+      expect(svc.enabledMarketCodes, ['EU']);
+      expect(svc.activePartner(deviceCountryCode: 'DE')?.storeName, 'Thomann');
+      expect(svc.activePartner(deviceCountryCode: 'FR')?.storeName, 'Thomann');
+      expect(svc.activePartner(deviceCountryCode: 'US'), isNull);
+      expect(svc.activePartner(deviceCountryCode: 'BR'), isNull);
+      expect(svc.activePartner(deviceCountryCode: 'RS'), isNull);
+      expect(
+        svc.resolveOfferForGear(ts9, placement: 'preset_upgrade', deviceCountryCode: 'US'),
+        isNull,
+      );
+
+      // Ručni override na EU prikazuje Thomann i korisniku u RS (za testiranje)
+      await svc.setMarketOverride('EU');
+      expect(svc.activePartner(deviceCountryCode: 'RS')?.storeName, 'Thomann');
+
+      await svc.setMarketOverride('AUTO');
+      expect(svc.activePartner(deviceCountryCode: 'RS'), isNull);
+    });
+
+    test('parsira daljinski partners.json sa RS kuponom i direktnim cenama i dodaje UTM parametre', () {
+      final svc = StorePartnerService.instance;
+      const sampleJson = '''
+      {
+        "schemaVersion": 1,
+        "markets": {
+          "RS": {
+            "storeName": "Mitros Demo RS",
+            "couponCode": "RIGMASTER5",
+            "couponLabel": "5% popusta",
+            "searchUrlTemplate": "https://mitros.example.rs/pretraga?q={query}",
+            "itemOverrides": {
+              "pdl_ibanez_ts9": {
+                "url": "https://mitros.example.rs/proizvod/ts9",
+                "priceText": "14.990 RSD",
+                "inStock": true
+              }
+            }
+          }
+        }
+      }
+      ''';
+
+      expect(svc.applyPartnerConfigJson(sampleJson), isTrue);
+
+      final ts9 = kBuiltInGearCatalog.firstWhere((g) => g.id == 'pdl_ibanez_ts9');
+      final directOffer = svc.resolveOfferForGear(
+        ts9,
+        placement: 'preset_upgrade',
+        deviceCountryCode: 'RS',
+      );
+      expect(directOffer, isNotNull);
+      expect(directOffer!.isDirectProduct, isTrue);
+      expect(directOffer.priceText, '14.990 RSD');
+      expect(directOffer.partner.couponCode, 'RIGMASTER5');
+      expect(directOffer.url, contains('utm_source=rigmaster'));
+      expect(directOffer.url, contains('utm_campaign=preset_upgrade'));
+
+      final katana = kBuiltInGearCatalog.firstWhere((g) => g.id == 'amp_boss_katana');
+      final searchOffer = svc.resolveOfferForGear(
+        katana,
+        placement: 'catalog_browse',
+        deviceCountryCode: 'RS',
+      );
+      expect(searchOffer, isNotNull);
+      expect(searchOffer!.isDirectProduct, isFalse);
+      expect(searchOffer.url, contains('mitros.example.rs/pretraga'));
+      expect(searchOffer.url, contains('utm_campaign=catalog_browse'));
+    });
+
+    test('recommendMissingPedals predlaže samo pedale koje korisnik nema u garaži', () {
+      final svc = StorePartnerService.instance;
+      final engine = ToneEngineService();
+      final minimalGear = [
+        kBuiltInGearCatalog.firstWhere((g) => g.id == 'gtr_fender_strat_sss'),
+        kBuiltInGearCatalog.firstWhere((g) => g.id == 'amp_boss_katana'),
+      ];
+      final preset = engine.buildAlgorithmicPreset(
+        songQuery: 'Pink Floyd - Comfortably Numb',
+        guitars: [minimalGear[0]],
+        amps: [minimalGear[1]],
+        pedals: const [],
+      );
+
+      final recs = svc.recommendMissingPedals(
+        preset: preset,
+        userGear: minimalGear,
+      );
+      expect(recs.length, 2);
+      expect(recs.map((g) => g.id), containsAll(['pdl_ibanez_ts9', 'pdl_boss_dd8']));
+
+      // Ako korisnik već ima drive, delay i reverb -> nema preporuka
+      final fullGear = [
+        ...minimalGear,
+        kBuiltInGearCatalog.firstWhere((g) => g.id == 'pdl_ibanez_ts9'),
+        kBuiltInGearCatalog.firstWhere((g) => g.id == 'pdl_boss_dd8'),
+        kBuiltInGearCatalog.firstWhere((g) => g.id == 'pdl_boss_rv6'),
+      ];
+      expect(
+        svc.recommendMissingPedals(preset: preset, userGear: fullGear),
+        isEmpty,
+      );
     });
   });
 }

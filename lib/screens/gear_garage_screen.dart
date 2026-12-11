@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../constants/gear_catalog.dart';
 import '../models/gear_item.dart';
 import '../services/i18n_service.dart';
+import '../services/store_partner_service.dart';
 import '../services/tone_engine_service.dart';
 import '../theme.dart';
 import '../widgets/gear_silhouette_icon.dart';
@@ -2150,6 +2152,10 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
 
   Widget _buildCatalogItemTile(GearItem item, I18nService i18n) {
     final alreadyOwned = _ownedIds.contains(item.id);
+    final offer = StorePartnerService.instance.resolveOfferForGear(
+      item,
+      placement: 'catalog_browse',
+    );
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
@@ -2187,6 +2193,43 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
                   color: RigColors.textSecondary,
                 ),
               ),
+              if (offer != null) ...[
+                const SizedBox(height: 6),
+                InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () {
+                    final uri = Uri.tryParse(offer.url);
+                    if (uri != null) {
+                      launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        LucideIcons.externalLink,
+                        size: 11.5,
+                        color: RigColors.amberLight,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          offer.priceText != null && offer.priceText!.isNotEmpty
+                              ? '${offer.partner.storeName} • ${offer.priceText}'
+                              : '${i18n.checkPriceShortLabel} (${offer.partner.storeName})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: RigColors.amberLight,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
           trailing: FilledButton.tonal(

@@ -1,10 +1,13 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
 import '../services/i18n_service.dart';
+import '../services/store_partner_service.dart';
 import '../theme.dart';
 import '../widgets/gear_setup_card.dart';
 import '../widgets/rig_card_share_sheet.dart';
@@ -375,6 +378,195 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
               ),
               const SizedBox(height: 14),
             ],
+          ],
+
+          // 5. Preporučena oprema / Partner prodavnica (samo ako korisniku nedostaje ključna pedala)
+          _buildRecommendedGearCard(context, preset),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecommendedGearCard(BuildContext context, SongRigPreset preset) {
+    final partnerService = StorePartnerService.instance;
+    final partner = partnerService.activePartner();
+    if (partner == null) return const SizedBox.shrink();
+
+    final recommended = partnerService.recommendMissingPedals(
+      preset: preset,
+      userGear: widget.userGear,
+    );
+    if (recommended.isEmpty) return const SizedBox.shrink();
+
+    final i18n = I18nService.instance;
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: RigColors.bgCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: RigColors.amber.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                LucideIcons.shoppingBag,
+                size: 16,
+                color: RigColors.amberLight,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  i18n.upgradeToneCardTitle,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: RigColors.textPrimary,
+                  ),
+                ),
+              ),
+              if (partner.hasCoupon)
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: partner.couponCode));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          i18n.couponCopiedFeedback(partner.couponCode),
+                        ),
+                        behavior: SnackBarBehavior.floating,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: RigColors.ledGreen.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: RigColors.ledGreen.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Text(
+                      partner.couponLabel.isNotEmpty
+                          ? '${partner.couponLabel}: ${partner.couponCode}'
+                          : partner.couponCode,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: RigColors.ledGreen,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            i18n.upgradeToneCardSubtitle(partner.storeName),
+            style: const TextStyle(
+              fontSize: 12,
+              color: RigColors.textSecondary,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (final item in recommended) ...[
+            Builder(
+              builder: (ctx) {
+                final offer = partnerService.resolveOfferForGear(
+                  item,
+                  placement: 'preset_upgrade',
+                );
+                if (offer == null) return const SizedBox.shrink();
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: RigColors.bgSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: RigColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.localizedFullName(i18n.language),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: RigColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              offer.priceText != null &&
+                                      offer.priceText!.isNotEmpty
+                                  ? '${item.localizedSubType(i18n.language)} • ${offer.priceText}'
+                                  : item.localizedSubType(i18n.language),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: RigColors.amberLight,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonalIcon(
+                        onPressed: () {
+                          final uri = Uri.tryParse(offer.url);
+                          if (uri != null) {
+                            launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
+                          }
+                        },
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          backgroundColor:
+                              RigColors.amber.withValues(alpha: 0.18),
+                          foregroundColor: RigColors.amberLight,
+                        ),
+                        icon: const Icon(LucideIcons.externalLink, size: 13),
+                        label: Text(
+                          offer.priceText != null && offer.priceText!.isNotEmpty
+                              ? offer.priceText!
+                              : i18n.checkPriceShortLabel,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ],
         ],
       ),

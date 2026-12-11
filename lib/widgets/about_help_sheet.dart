@@ -12,6 +12,7 @@ import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
 import '../services/i18n_service.dart';
 import '../services/storage_service.dart';
+import '../services/store_partner_service.dart';
 import '../services/tone_engine_service.dart';
 import '../theme.dart';
 
@@ -546,6 +547,92 @@ class _AboutHelpSheetState extends State<_AboutHelpSheet>
           ),
         ),
         const SizedBox(height: 16),
+
+        // Tržište prodavnice opreme (prikazuje se samo ako je bar jedna prodavnica uključena)
+        if (StorePartnerService.instance.hasAnyEnabledPartner) ...[
+          ValueListenableBuilder<String?>(
+            valueListenable: StorePartnerService.instance.marketOverride,
+            builder: (ctx, overrideCode, _) {
+              final partnerService = StorePartnerService.instance;
+              final active = partnerService.activePartner();
+              final selected = overrideCode ?? 'AUTO';
+              final options = ['AUTO', ...partnerService.enabledMarketCodes];
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: RigColors.bgCard,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: RigColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          LucideIcons.shoppingBag,
+                          size: 16,
+                          color: RigColors.amberLight,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            i18n.storePartnerRegionTitle,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: RigColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (active != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        i18n.storePartnerActiveLabel(active.storeName),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: RigColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: options.map((code) {
+                        final isSel = selected == code;
+                        return ChoiceChip(
+                          visualDensity: VisualDensity.compact,
+                          selected: isSel,
+                          onSelected: (_) =>
+                              partnerService.setMarketOverride(code),
+                          selectedColor: RigColors.amber.withValues(alpha: 0.22),
+                          backgroundColor: RigColors.bgSurface,
+                          side: BorderSide(
+                            color: isSel ? RigColors.amber : RigColors.border,
+                          ),
+                          label: Text(
+                            code == 'AUTO' ? i18n.marketAutoLabel : code,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: isSel
+                                  ? RigColors.amberLight
+                                  : RigColors.textSecondary,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+        ],
 
         // Backup & Restore (JSON)
         if (widget.onRestoreBackup != null) ...[

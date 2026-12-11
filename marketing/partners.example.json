@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-11T15:00:00Z",
+  "markets": {
+    "RS": {
+      "storeName": "Partner Muzička Prodavnica RS",
+      "tagline": "Zvanični partner za Srbiju • Brza dostava",
+      "couponCode": "RIGMASTER5",
+      "couponLabel": "5% popusta uz kod",
+      "searchUrlTemplate": "https://example-music-shop.rs/pretraga?q={query}",
+      "enabled": false,
+      "itemOverrides": {
+        "pdl_ibanez_ts9": {
+          "url": "https://example-music-shop.rs/proizvod/ibanez-ts9-tube-screamer",
+          "priceText": "14.990 RSD",
+          "inStock": true
+        },
+        "pdl_boss_dd8": {
+          "url": "https://example-music-shop.rs/proizvod/boss-dd-8-digital-delay",
+          "priceText": "21.490 RSD",
+          "inStock": true
+        },
+        "amp_boss_katana": {
+          "url": "https://example-music-shop.rs/proizvod/boss-katana-50-gen-3",
+          "priceText": "37.900 RSD",
+          "inStock": true
+        }
+      }
+    },
+    "EU": {
+      "storeName": "Thomann",
+      "tagline": "Europe's largest music store",
+      "searchUrlTemplate": "https://www.thomann.de/intl/search_dir.html?sw={query}&affid=YOUR_THOMANN_AFFID",
+      "enabled": true
+    },
+    "US": {
+      "storeName": "Sweetwater",
+      "tagline": "US pro guitar & gear store",
+      "searchUrlTemplate": "https://www.sweetwater.com/store/search?s={query}",
+      "enabled": false
+    },
+    "GLOBAL": {
+      "storeName": "Reverb",
+      "tagline": "Worldwide new & used guitar gear marketplace",
+      "searchUrlTemplate": "https://reverb.com/marketplace?query={query}",
+      "enabled": false
+    }
+  }
+}

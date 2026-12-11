@@ -4257,4 +4257,126 @@ class I18nService {
         return 'Podešeno u RigMaster aplikaciji';
     }
   }
+
+  // --- REGIONAL STORE PARTNERS & SHOP LINKS ---
+
+  String get upgradeToneCardTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Complete Your Tone';
+      case AppLanguage.de:
+        return 'Perfektioniere deinen Sound';
+      case AppLanguage.fr:
+        return 'Complétez votre son';
+      case AppLanguage.es:
+        return 'Completa tu tono';
+      case AppLanguage.sr:
+        return 'Upotpuni svoj ton';
+    }
+  }
+
+  String upgradeToneCardSubtitle(String storeName) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Missing a key pedal for this song? Check current prices at $storeName.';
+      case AppLanguage.de:
+        return 'Fehlt ein wichtiges Pedal für diesen Song? Aktuelle Preise bei $storeName ansehen.';
+      case AppLanguage.fr:
+        return 'Il vous manque une pédale clé pour ce morceau ? Voir les prix chez $storeName.';
+      case AppLanguage.es:
+        return '¿Te falta un pedal clave para este tema? Mira precios en $storeName.';
+      case AppLanguage.sr:
+        return 'Fali ti pedala za još verniji zvuk ove pesme? Pogledaj ponudu u $storeName.';
+    }
+  }
+
+  String viewInStoreBtn(String storeName) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'View at $storeName';
+      case AppLanguage.de:
+        return 'Bei $storeName ansehen';
+      case AppLanguage.fr:
+        return 'Voir chez $storeName';
+      case AppLanguage.es:
+        return 'Ver en $storeName';
+      case AppLanguage.sr:
+        return 'Pogledaj u $storeName';
+    }
+  }
+
+  String get checkPriceShortLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Check price';
+      case AppLanguage.de:
+        return 'Preis prüfen';
+      case AppLanguage.fr:
+        return 'Voir le prix';
+      case AppLanguage.es:
+        return 'Ver precio';
+      case AppLanguage.sr:
+        return 'Pogledaj cenu';
+    }
+  }
+
+  String couponCopiedFeedback(String code) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Coupon code "$code" copied!';
+      case AppLanguage.de:
+        return 'Gutscheincode "$code" kopiert!';
+      case AppLanguage.fr:
+        return 'Code promo "$code" copié !';
+      case AppLanguage.es:
+        return '¡Código "$code" copiado!';
+      case AppLanguage.sr:
+        return 'Kupon kod "$code" je kopiran!';
+    }
+  }
+
+  String get storePartnerRegionTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Music Store Region';
+      case AppLanguage.de:
+        return 'Musikgeschäft-Region';
+      case AppLanguage.fr:
+        return 'Région du magasin';
+      case AppLanguage.es:
+        return 'Región de tienda';
+      case AppLanguage.sr:
+        return 'Tržište prodavnice opreme';
+    }
+  }
+
+  String storePartnerActiveLabel(String storeName) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Active store: $storeName';
+      case AppLanguage.de:
+        return 'Aktiver Shop: $storeName';
+      case AppLanguage.fr:
+        return 'Magasin actif : $storeName';
+      case AppLanguage.es:
+        return 'Tienda activa: $storeName';
+      case AppLanguage.sr:
+        return 'Aktivna prodavnica: $storeName';
+    }
+  }
+
+  String get marketAutoLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Auto';
+      case AppLanguage.de:
+        return 'Auto';
+      case AppLanguage.fr:
+        return 'Auto';
+      case AppLanguage.es:
+        return 'Auto';
+      case AppLanguage.sr:
+        return 'Auto';
+    }
+  }
 }
