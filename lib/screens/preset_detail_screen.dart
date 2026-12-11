@@ -7,6 +7,7 @@ import '../models/rig_preset.dart';
 import '../services/i18n_service.dart';
 import '../theme.dart';
 import '../widgets/gear_setup_card.dart';
+import '../widgets/rig_card_share_sheet.dart';
 import 'tuner_metronome_screen.dart';
 
 class PresetDetailScreen extends StatefulWidget {
@@ -104,10 +105,22 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
         ),
         actions: [
           Builder(
-            builder: (btnCtx) => IconButton(
+            builder: (btnCtx) => PopupMenuButton<String>(
               tooltip: i18n.sharePresetTooltip,
-              visualDensity: VisualDensity.compact,
-              onPressed: () async {
+              color: RigColors.bgCard,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: RigColors.border),
+              ),
+              onSelected: (choice) async {
+                if (choice == 'card') {
+                  await RigCardShareSheet.show(
+                    context,
+                    preset: preset,
+                    sectionIndex: _selectedSectionIndex,
+                  );
+                  return;
+                }
                 final box = btnCtx.findRenderObject() as RenderBox?;
                 final origin = box == null
                     ? null
@@ -124,6 +137,50 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
                   ),
                 );
               },
+              itemBuilder: (_) => [
+                PopupMenuItem<String>(
+                  value: 'card',
+                  child: Row(
+                    children: [
+                      const Icon(
+                        LucideIcons.image,
+                        size: 16,
+                        color: RigColors.amberLight,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        i18n.shareAsRigCardOption,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: RigColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'text',
+                  child: Row(
+                    children: [
+                      const Icon(
+                        LucideIcons.fileText,
+                        size: 16,
+                        color: RigColors.textSecondary,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        i18n.shareAsTextOption,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: RigColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               icon: const Icon(
                 LucideIcons.share2,
                 size: 18,

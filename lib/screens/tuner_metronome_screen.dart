@@ -298,7 +298,7 @@ class _TunerMetronomeScreenState extends State<TunerMetronomeScreen> {
               _detectedFrequencyHz = smoothed;
             });
           }
-        } else if (rms < 0.008) {
+        } else if (rms < 0.0025) {
           // Zadrži poslednje očitavanje ~1.2s nakon što žica utihne kako UI ne bi treperio
           final lastAt = _lastValidPitchAt;
           if (lastAt != null &&

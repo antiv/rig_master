@@ -7,13 +7,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rig_master/constants/gear_catalog.dart';
 import 'package:rig_master/models/gear_item.dart';
 import 'package:rig_master/models/rig_preset.dart';
+import 'package:rig_master/models/setlist.dart';
 import 'package:rig_master/models/tuning_preset.dart';
+import 'package:rig_master/screens/gig_mode_screen.dart';
 import 'package:rig_master/screens/home_screen.dart';
 import 'package:rig_master/services/i18n_service.dart';
 import 'package:rig_master/services/review_prompt.dart';
 import 'package:rig_master/services/storage_service.dart';
 import 'package:rig_master/services/tone_engine_service.dart';
 import 'package:rig_master/theme.dart';
+import 'package:rig_master/widgets/rig_card_share_sheet.dart';
+import 'package:rig_master/widgets/rotary_knob.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -621,6 +625,7 @@ void main() {
 
       expect(find.byKey(const Key('saved_presets_search_field')), findsNothing);
       expect(find.text('Comfortably Numb'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Little Wing'), 120);
       expect(find.text('Little Wing'), findsOneWidget);
     });
 
@@ -1202,6 +1207,165 @@ void main() {
         () => StorageService.parseBackupJson('{"foo": 123}'),
         throwsFormatException,
       );
+    });
+  });
+
+  group('v1.3.0: Modelers, Setlists, Gig Mode & Rig Card Share', () {
+    test('prošireni katalog sadrži popularne digitalne modelere i multi-FX procesore sa validnim wizard referencama', () {
+      final ids = kBuiltInGearCatalog.map((g) => g.id).toSet();
+      expect(ids.length, kBuiltInGearCatalog.length);
+
+      const expectedNewIds = [
+        'amp_positive_grid_spark_2',
+        'amp_line6_catalyst_cx',
+        'amp_fender_tone_master_pro',
+        'amp_kemper_profiler_player',
+        'amp_fractal_fm3',
+        'amp_boss_ir2',
+        'amp_uafx_dream_65',
+        'amp_nux_mighty_air',
+        'pdl_boss_gx100',
+        'pdl_headrush_mx5',
+        'pdl_mooer_ge200',
+        'pdl_hotone_ampero_ii',
+        'pdl_nux_mg30',
+        'pdl_line6_hx_effects',
+      ];
+      for (final id in expectedNewIds) {
+        expect(ids.contains(id), isTrue, reason: 'Missing catalog item: $id');
+      }
+
+      // Svaki ID referenciran u wizardu mora postojati u katalogu
+      for (final cat in GearCategory.values) {
+        for (final type in wizardStepsForCategory(cat)) {
+          for (final sub in type.subtypes) {
+            for (final itemId in sub.itemIds) {
+              expect(
+                ids.contains(itemId),
+                isTrue,
+                reason: 'Wizard references unknown itemId: $itemId',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('RigSetlist JSON round-trip i StorageService čuvanje/backup setlista', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      final now = DateTime.utc(2026, 12, 6, 20, 0);
+      final setlist = RigSetlist(
+        id: 'setlist_1',
+        name: 'Proba petak',
+        notes: 'Studio B, poneti rezervne žice',
+        presetIds: const ['preset_a', 'preset_b'],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await storage.saveSetlists([setlist]);
+      final loaded = await storage.loadSetlists();
+      expect(loaded.length, 1);
+      expect(loaded.first.name, 'Proba petak');
+      expect(loaded.first.presetIds, ['preset_a', 'preset_b']);
+
+      final backupJson = StorageService.exportBackupJson(
+        gear: const [],
+        presets: const [],
+        setlists: [setlist],
+      );
+      final parsed = StorageService.parseBackupJson(backupJson);
+      expect(parsed.setlists.length, 1);
+      expect(parsed.setlists.first.notes, 'Studio B, poneti rezervne žice');
+    });
+
+    testWidgets('GigModeScreen prikazuje pesme, NEXT UP najavu i prelazi na sledeću pesmu', (tester) async {
+      await I18nService.instance.setLanguage(AppLanguage.sr);
+      final starter = defaultStarterGear();
+      final engine = ToneEngineService();
+      final guitars = starter.where((g) => g.category == GearCategory.guitar).toList();
+      final amps = starter.where((g) => g.category == GearCategory.amp).toList();
+      final pedals = starter.where((g) => g.category == GearCategory.pedal).toList();
+
+      final p1 = engine.buildAlgorithmicPreset(
+        songQuery: 'Pink Floyd - Comfortably Numb',
+        guitars: guitars,
+        amps: amps,
+        pedals: pedals,
+      ).copyWith(userNotes: 'Počni na neck pickupu');
+      final p2 = engine.buildAlgorithmicPreset(
+        songQuery: 'Metallica - Enter Sandman',
+        guitars: guitars,
+        amps: amps,
+        pedals: pedals,
+      );
+
+      final setlist = RigSetlist(
+        id: 'gig_1',
+        name: 'Klub Svirka',
+        presetIds: [p1.id, p2.id],
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRigTheme(),
+          home: GigModeScreen(
+            setlist: setlist,
+            presets: [p1, p2],
+            userGear: starter,
+            allSavedPresets: [p1, p2],
+            onToggleSavePreset: (_) {},
+            onUpdatePreset: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Klub Svirka'), findsOneWidget);
+      expect(find.text('Počni na neck pickupu'), findsOneWidget);
+      expect(find.textContaining('Enter Sandman'), findsOneWidget);
+      expect(find.byType(RotaryKnob), findsWidgets);
+
+      // Prelazak na sledeću pesmu preko dugmeta Sledeća
+      await tester.tap(find.text('Sledeća'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gig Mode • 2 / 2'), findsOneWidget);
+      expect(find.text('Kraj setliste'), findsOneWidget);
+    });
+
+    testWidgets('RigCardShareSheet prikazuje vizuelnu Rig Karticu sa signalnim lancem i RIGMASTER potpisom', (tester) async {
+      await I18nService.instance.setLanguage(AppLanguage.en);
+      final starter = defaultStarterGear();
+      final engine = ToneEngineService();
+      final preset = engine.buildAlgorithmicPreset(
+        songQuery: 'Dire Straits - Sultans of Swing',
+        guitars: starter.where((g) => g.category == GearCategory.guitar).toList(),
+        amps: starter.where((g) => g.category == GearCategory.amp).toList(),
+        pedals: starter.where((g) => g.category == GearCategory.pedal).toList(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRigTheme(),
+          home: Scaffold(
+            body: RigCardShareSheet(
+              preset: preset,
+              sectionIndex: 0,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rig Card Preview'), findsOneWidget);
+      expect(find.text('RIGMASTER'), findsOneWidget);
+      expect(find.text('Dialed with RigMaster'), findsOneWidget);
+      expect(find.text('Share PNG Image'), findsOneWidget);
+      expect(find.byType(RotaryKnob), findsWidgets);
     });
   });
 }

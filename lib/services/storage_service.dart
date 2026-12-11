@@ -6,10 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
+import '../models/setlist.dart';
 
 class StorageService {
   static const _gearKey = 'rig_master_user_gear_v2';
   static const _presetsKey = 'rig_master_saved_presets_v1';
+  static const _setlistsKey = 'rig_master_setlists_v1';
   static const _clientIdKey = 'rig_master_client_id_v1';
 
   static String? _cachedClientId;
@@ -110,26 +112,53 @@ class StorageService {
     await prefs.setString(_presetsKey, encoded);
   }
 
-  /// Kreira čitljiv JSON backup cele garaže (opreme) i svih sačuvanih preseta.
+  Future<List<RigSetlist>> loadSetlists() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_setlistsKey);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      return list
+          .whereType<Map<String, dynamic>>()
+          .map(RigSetlist.fromJson)
+          .where((s) => s.id.isNotEmpty && s.name.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveSetlists(List<RigSetlist> setlists) async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = jsonEncode(setlists.map((s) => s.toJson()).toList());
+    await prefs.setString(_setlistsKey, encoded);
+  }
+
+  /// Kreira čitljiv JSON backup cele garaže (opreme), sačuvanih preseta i setlista.
   static String exportBackupJson({
     required List<GearItem> gear,
     required List<SongRigPreset> presets,
+    List<RigSetlist> setlists = const [],
   }) {
     final payload = <String, dynamic>{
       'app': 'rig_master',
-      'schemaVersion': 1,
+      'schemaVersion': 2,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'gear': gear.map((g) => g.toJson()).toList(),
       'presets': presets.map((p) => p.toJson()).toList(),
+      if (setlists.isNotEmpty)
+        'setlists': setlists.map((s) => s.toJson()).toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
 
   /// Parsira i validira JSON backup. Baca [FormatException] ako JSON nije validan
   /// RigMaster backup.
-  static ({List<GearItem> gear, List<SongRigPreset> presets}) parseBackupJson(
-    String raw,
-  ) {
+  static ({
+    List<GearItem> gear,
+    List<SongRigPreset> presets,
+    List<RigSetlist> setlists,
+  }) parseBackupJson(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) {
       throw const FormatException('Empty backup JSON');
@@ -144,11 +173,15 @@ class StorageService {
 
     final rawGear = decoded['gear'];
     final rawPresets = decoded['presets'];
+    final rawSetlists = decoded['setlists'];
     if (rawGear != null && rawGear is! List) {
       throw const FormatException('Invalid gear array');
     }
     if (rawPresets != null && rawPresets is! List) {
       throw const FormatException('Invalid presets array');
+    }
+    if (rawSetlists != null && rawSetlists is! List) {
+      throw const FormatException('Invalid setlists array');
     }
 
     final gear = (rawGear as List<dynamic>? ?? const [])
@@ -163,7 +196,13 @@ class StorageService {
         .where((p) => p.id.isNotEmpty && p.songTitle.isNotEmpty)
         .toList();
 
-    return (gear: gear, presets: presets);
+    final setlists = (rawSetlists as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(RigSetlist.fromJson)
+        .where((s) => s.id.isNotEmpty && s.name.isNotEmpty)
+        .toList();
+
+    return (gear: gear, presets: presets, setlists: setlists);
   }
 
   /// Spaja postojeću opremu i presete sa uvezenim backup-om bez dupliranja po ID-u.

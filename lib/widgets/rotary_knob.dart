@@ -31,7 +31,7 @@ class RotaryKnob extends StatelessWidget {
     return Opacity(
       opacity: dimmed ? 0.45 : 1.0,
       child: SizedBox(
-        width: size + 18,
+        width: size + (size <= 54 ? 12 : 18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -59,18 +59,18 @@ class RotaryKnob extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 5),
+            SizedBox(height: size <= 54 ? 3 : 5),
             Text(
               label.toUpperCase(),
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 10.5,
+              style: TextStyle(
+                fontSize: size <= 54 ? 9.5 : 10.5,
                 fontWeight: FontWeight.w700,
                 color: RigColors.textSecondary,
-                letterSpacing: 0.4,
-                height: 1.15,
+                letterSpacing: 0.3,
+                height: 1.1,
               ),
             ),
           ],
@@ -210,15 +210,70 @@ class ControlSelectorBadge extends StatelessWidget {
     required this.label,
     required this.selectedValue,
     this.accentColor = RigColors.amber,
+    this.compact = false,
   });
 
   final String label;
   final String selectedValue;
   final Color accentColor;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final maxWidth = MediaQuery.sizeOf(context).width - 64;
+    if (compact) {
+      return Container(
+        constraints: BoxConstraints(maxWidth: maxWidth > 120 ? maxWidth : 120),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: RigColors.bgPrimary,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: accentColor.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: accentColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: RichText(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                text: TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${label.toUpperCase()}: ',
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: RigColors.textMuted,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                    TextSpan(
+                      text: selectedValue,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: RigColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       constraints: BoxConstraints(maxWidth: maxWidth > 120 ? maxWidth : 120),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

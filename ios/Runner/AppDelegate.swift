@@ -9,6 +9,7 @@ import UIKit
   private var audioEngine: AVAudioEngine?
   private var pitchEventSink: FlutterEventSink?
   private var isListeningPitch = false
+  private var pitchRingBuffer: [Float] = []
 
   override func application(
     _ application: UIApplication,
@@ -74,7 +75,7 @@ import UIKit
     if isListeningPitch {
       try? session.setCategory(
         .playAndRecord,
-        mode: .default,
+        mode: .measurement,
         options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers]
       )
       try? session.overrideOutputAudioPort(.speaker)
@@ -145,9 +146,10 @@ import UIKit
     stopPitchDetection()
     let session = AVAudioSession.sharedInstance()
     do {
+      // .measurement disables iOS input AGC and voice signal coloration for accurate pitch tracking
       try session.setCategory(
         .playAndRecord,
-        mode: .default,
+        mode: .measurement,
         options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers]
       )
       try session.overrideOutputAudioPort(.speaker)
@@ -163,34 +165,55 @@ import UIKit
       return false
     }
 
-    inputNode.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
+    let analysisSize = 4096
+    self.pitchRingBuffer = []
+    self.pitchRingBuffer.reserveCapacity(analysisSize * 2)
+
+    inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
       guard let self = self,
             let channelData = buffer.floatChannelData?[0] else { return }
       let frameLength = Int(buffer.frameLength)
-      if frameLength < 1024 { return }
+      if frameLength <= 0 { return }
 
-      var sumSquares: Float = 0
-      for i in 0..<frameLength {
-        let s = channelData[i]
-        sumSquares += s * s
+      // Append to sliding 4096-sample ring buffer so Low E / Bass always has full resolution
+      let slice = UnsafeBufferPointer(start: channelData, count: frameLength)
+      self.pitchRingBuffer.append(contentsOf: slice)
+      if self.pitchRingBuffer.count > analysisSize {
+        self.pitchRingBuffer.removeFirst(self.pitchRingBuffer.count - analysisSize)
       }
-      let rms = sqrt(sumSquares / Float(frameLength))
-      if rms < 0.006 {
+      if self.pitchRingBuffer.count < analysisSize { return }
+
+      // Remove DC offset and compute RMS
+      var mean: Double = 0
+      for i in 0..<analysisSize {
+        mean += Double(self.pitchRingBuffer[i])
+      }
+      mean /= Double(analysisSize)
+
+      var centered = [Float](repeating: 0, count: analysisSize)
+      var sumSquares: Double = 0
+      for i in 0..<analysisSize {
+        let c = self.pitchRingBuffer[i] - Float(mean)
+        centered[i] = c
+        sumSquares += Double(c * c)
+      }
+      let rms = sqrt(sumSquares / Double(analysisSize))
+      if rms < 0.002 {
         DispatchQueue.main.async {
-          self.pitchEventSink?(["frequency": 0.0, "rms": Double(rms)])
+          self.pitchEventSink?(["frequency": 0.0, "rms": rms])
         }
         return
       }
 
       let freq = self.detectFundamentalFrequency(
-        samples: channelData,
-        count: frameLength,
+        samples: centered,
+        count: analysisSize,
         sampleRate: Double(format.sampleRate)
       )
       DispatchQueue.main.async {
         self.pitchEventSink?([
           "frequency": freq,
-          "rms": Double(rms)
+          "rms": rms
         ])
       }
     }
@@ -213,14 +236,15 @@ import UIKit
     }
     audioEngine = nil
     isListeningPitch = false
+    pitchRingBuffer.removeAll(keepingCapacity: false)
     let session = AVAudioSession.sharedInstance()
     try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
     try? session.setActive(true)
   }
 
-  /// Normalized autocorrelation / YIN-inspired fundamental pitch detector (30 Hz – 1100 Hz).
+  /// Exact YIN fundamental pitch detector (30 Hz – 1100 Hz) with low-pass pre-filter.
   private func detectFundamentalFrequency(
-    samples: UnsafePointer<Float>,
+    samples: [Float],
     count: Int,
     sampleRate: Double
   ) -> Double {
@@ -230,28 +254,41 @@ import UIKit
     let minLag = max(Int(sampleRate / maxFreq), 2)
     if maxLag <= minLag { return 0.0 }
 
-    let window = min(count / 2, 2048)
+    // Gentle 1-pole low-pass filter (~1200 Hz) to suppress pick clicks & high harmonics
+    let rc = 1.0 / (2.0 * Double.pi * 1200.0)
+    let dt = 1.0 / sampleRate
+    let alpha = Float(dt / (rc + dt))
+    var filtered = [Float](repeating: 0, count: count)
+    var prev = samples[0]
+    filtered[0] = prev
+    for i in 1..<count {
+      prev += alpha * (samples[i] - prev)
+      filtered[i] = prev
+    }
+
+    let window = min(count - maxLag, 2048)
+    if window <= 0 { return 0.0 }
+
+    // Exact YIN difference function from lag = 1...maxLag
     var diff = [Float](repeating: 0, count: maxLag + 1)
-    for lag in minLag...maxLag {
+    for lag in 1...maxLag {
       var sum: Float = 0
       for i in 0..<window {
-        let delta = samples[i] - samples[i + lag]
+        let delta = filtered[i] - filtered[i + lag]
         sum += delta * delta
       }
       diff[lag] = sum
     }
 
-    // Cumulative mean normalized difference
+    // Exact YIN Cumulative Mean Normalized Difference (CMND)
     var cmnd = [Float](repeating: 1.0, count: maxLag + 1)
     var runningSum: Float = 0
     for lag in 1...maxLag {
       runningSum += diff[lag]
-      if runningSum > 0 && lag >= minLag {
-        cmnd[lag] = diff[lag] * Float(lag) / runningSum
-      }
+      cmnd[lag] = runningSum > 0 ? (diff[lag] * Float(lag) / runningSum) : 1.0
     }
 
-    let threshold: Float = 0.18
+    let threshold: Float = 0.15
     var bestLag = -1
     var lag = minLag
     while lag < maxLag {
@@ -273,21 +310,39 @@ import UIKit
           bestLag = l
         }
       }
-      if minVal > 0.45 { return 0.0 }
+      if minVal > 0.35 { return 0.0 }
+    }
+
+    // Sub-octave fundamental check: only switch to 2*bestLag if strictly much deeper
+    if bestLag * 2 < maxLag {
+      let startSearch = max(minLag, bestLag * 2 - 4)
+      let endSearch = min(maxLag - 1, bestLag * 2 + 4)
+      var doubleLag = bestLag * 2
+      var doubleMin = cmnd[doubleLag]
+      for l in startSearch...endSearch {
+        if cmnd[l] < doubleMin {
+          doubleMin = cmnd[l]
+          doubleLag = l
+        }
+      }
+      if doubleMin < cmnd[bestLag] * 0.72 {
+        bestLag = doubleLag
+      }
     }
 
     guard bestLag > minLag && bestLag < maxLag else {
       return bestLag > 0 ? sampleRate / Double(bestLag) : 0.0
     }
 
-    // Parabolic interpolation for sub-sample precision
+    // Parabolic interpolation for sub-sample precision (clamped to [-0.5, 0.5])
     let s0 = Double(cmnd[bestLag - 1])
     let s1 = Double(cmnd[bestLag])
     let s2 = Double(cmnd[bestLag + 1])
     let denom = 2.0 * (2.0 * s1 - s2 - s0)
     var refinedLag = Double(bestLag)
     if abs(denom) > 1e-9 {
-      refinedLag += (s2 - s0) / denom
+      let shift = max(-0.5, min(0.5, (s2 - s0) / denom))
+      refinedLag += shift
     }
     return sampleRate / refinedLag
   }

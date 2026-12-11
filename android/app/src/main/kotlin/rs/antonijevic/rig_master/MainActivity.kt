@@ -1,12 +1,15 @@
 package rs.antonijevic.rig_master
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.core.app.ActivityCompat
@@ -157,6 +160,42 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun createGuitarAudioRecord(sampleRate: Int, bufferSize: Int): AudioRecord? {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val supportsUnprocessed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            audioManager?.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
+
+        val candidateSources = buildList {
+            if (supportsUnprocessed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                add(MediaRecorder.AudioSource.UNPROCESSED)
+            }
+            // VOICE_RECOGNITION disables OEM AGC & Noise Suppression per Android CDD
+            add(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            add(MediaRecorder.AudioSource.MIC)
+        }
+
+        for (source in candidateSources) {
+            try {
+                val recorder = AudioRecord(
+                    source,
+                    sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferSize
+                )
+                if (recorder.state == AudioRecord.STATE_INITIALIZED) {
+                    return recorder
+                }
+                recorder.release()
+            } catch (_: SecurityException) {
+                return null
+            } catch (_: Exception) {
+                // Try next audio source candidate
+            }
+        }
+        return null
+    }
+
     private fun startAudioRecordLoop(): Boolean {
         stopPitchDetection()
         val sampleRate = 44100
@@ -166,47 +205,67 @@ class MainActivity : FlutterActivity() {
             AudioFormat.ENCODING_PCM_16BIT
         )
         if (minBuf <= 0) return false
-        val bufferSize = maxOf(minBuf, 4096 * 2)
+        val bufferSize = maxOf(minBuf * 2, 4096 * 2)
 
         return try {
-            val recorder = AudioRecord(
-                MediaRecorder.AudioSource.MIC,
-                sampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                bufferSize
-            )
-            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-                recorder.release()
-                return false
-            }
+            val recorder = createGuitarAudioRecord(sampleRate, bufferSize) ?: return false
             recorder.startRecording()
             isListeningPitch = true
 
             audioExecutor.execute {
-                val shortBuf = ShortArray(4096)
-                val floatBuf = FloatArray(4096)
+                val analysisSize = 4096
+                val hopSize = 1024
+                val readBuf = ShortArray(hopSize)
+                val ringBuf = FloatArray(analysisSize)
+                val workBuf = FloatArray(analysisSize)
+                var filled = 0
                 try {
                     while (isListeningPitch) {
-                        val read = recorder.read(shortBuf, 0, shortBuf.size)
-                        if (read >= 1024) {
-                            var sumSq = 0.0
+                        val read = recorder.read(readBuf, 0, readBuf.size)
+                        if (read <= 0) continue
+
+                        if (read >= analysisSize) {
+                            val offset = read - analysisSize
+                            for (i in 0 until analysisSize) {
+                                ringBuf[i] = readBuf[offset + i] / 32768.0f
+                            }
+                            filled = analysisSize
+                        } else {
+                            // Shift sliding window left and append new samples
+                            System.arraycopy(ringBuf, read, ringBuf, 0, analysisSize - read)
+                            val start = analysisSize - read
                             for (i in 0 until read) {
-                                val f = shortBuf[i] / 32768.0f
-                                floatBuf[i] = f
-                                sumSq += f * f
+                                ringBuf[start + i] = readBuf[i] / 32768.0f
                             }
-                            val rms = sqrt(sumSq / read)
-                            val freq = if (rms >= 0.006) {
-                                detectFundamentalFrequency(floatBuf, read, sampleRate.toDouble())
-                            } else {
-                                0.0
-                            }
-                            mainHandler.post {
-                                pitchEventSink?.success(
-                                    mapOf("frequency" to freq, "rms" to rms)
-                                )
-                            }
+                            filled = min(analysisSize, filled + read)
+                        }
+
+                        if (filled < analysisSize) continue
+
+                        // Remove DC offset and compute RMS
+                        var mean = 0.0
+                        for (i in 0 until analysisSize) {
+                            mean += ringBuf[i]
+                        }
+                        mean /= analysisSize
+
+                        var sumSq = 0.0
+                        for (i in 0 until analysisSize) {
+                            val centered = (ringBuf[i] - mean).toFloat()
+                            workBuf[i] = centered
+                            sumSq += centered * centered
+                        }
+                        val rms = sqrt(sumSq / analysisSize)
+
+                        val freq = if (rms >= 0.002) {
+                            detectFundamentalFrequency(workBuf, analysisSize, sampleRate.toDouble())
+                        } else {
+                            0.0
+                        }
+                        mainHandler.post {
+                            pitchEventSink?.success(
+                                mapOf("frequency" to freq, "rms" to rms)
+                            )
                         }
                     }
                 } catch (_: Exception) {
@@ -241,27 +300,42 @@ class MainActivity : FlutterActivity() {
         val minLag = maxOf((sampleRate / maxFreq).toInt(), 2)
         if (maxLag <= minLag) return 0.0
 
-        val window = min(count / 2, 2048)
+        // Gentle 1-pole low-pass filter (~1200 Hz) to suppress pick clicks & high harmonics
+        val rc = 1.0 / (2.0 * Math.PI * 1200.0)
+        val dt = 1.0 / sampleRate
+        val alpha = (dt / (rc + dt)).toFloat()
+        val filtered = FloatArray(count)
+        var prev = samples[0]
+        filtered[0] = prev
+        for (i in 1 until count) {
+            prev += alpha * (samples[i] - prev)
+            filtered[i] = prev
+        }
+
+        val window = min(count - maxLag, 2048)
+        if (window <= 0) return 0.0
+
+        // Exact YIN difference function from lag = 1..maxLag
         val diff = FloatArray(maxLag + 1)
-        for (lag in minLag..maxLag) {
+        for (lag in 1..maxLag) {
             var sum = 0f
             for (i in 0 until window) {
-                val d = samples[i] - samples[i + lag]
+                val d = filtered[i] - filtered[i + lag]
                 sum += d * d
             }
             diff[lag] = sum
         }
 
-        val cmnd = FloatArray(maxLag + 1) { 1.0f }
+        // Exact YIN Cumulative Mean Normalized Difference (CMND)
+        val cmnd = FloatArray(maxLag + 1)
+        cmnd[0] = 1.0f
         var runningSum = 0f
         for (lag in 1..maxLag) {
             runningSum += diff[lag]
-            if (runningSum > 0f && lag >= minLag) {
-                cmnd[lag] = diff[lag] * lag / runningSum
-            }
+            cmnd[lag] = if (runningSum > 0f) diff[lag] * lag / runningSum else 1.0f
         }
 
-        val threshold = 0.18f
+        val threshold = 0.15f
         var bestLag = -1
         var lag = minLag
         while (lag < maxLag) {
@@ -283,7 +357,25 @@ class MainActivity : FlutterActivity() {
                     bestLag = l
                 }
             }
-            if (minVal > 0.45f) return 0.0
+            if (minVal > 0.35f) return 0.0
+        }
+
+        // Sub-octave fundamental check: only switch to 2*bestLag if it is strictly much deeper
+        // (protects Low E2/A2 when a small phone mic emphasizes the 2nd harmonic)
+        if (bestLag * 2 < maxLag) {
+            val startSearch = maxOf(minLag, bestLag * 2 - 4)
+            val endSearch = min(maxLag - 1, bestLag * 2 + 4)
+            var doubleLag = bestLag * 2
+            var doubleMin = cmnd[doubleLag]
+            for (l in startSearch..endSearch) {
+                if (cmnd[l] < doubleMin) {
+                    doubleMin = cmnd[l]
+                    doubleLag = l
+                }
+            }
+            if (doubleMin < cmnd[bestLag] * 0.72f) {
+                bestLag = doubleLag
+            }
         }
 
         if (bestLag <= minLag || bestLag >= maxLag) {
@@ -296,7 +388,8 @@ class MainActivity : FlutterActivity() {
         val denom = 2.0 * (2.0 * s1 - s2 - s0)
         var refinedLag = bestLag.toDouble()
         if (abs(denom) > 1e-9) {
-            refinedLag += (s2 - s0) / denom
+            val shift = ((s2 - s0) / denom).coerceIn(-0.5, 0.5)
+            refinedLag += shift
         }
         return sampleRate / refinedLag
     }

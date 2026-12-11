@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../models/gear_item.dart';
 import '../models/rig_preset.dart';
+import '../models/setlist.dart';
 import '../services/i18n_service.dart';
 import '../services/review_prompt.dart';
 import '../services/storage_service.dart';
@@ -10,6 +11,7 @@ import '../services/tone_engine_service.dart';
 import '../theme.dart';
 import '../widgets/about_help_sheet.dart';
 import 'gear_garage_screen.dart';
+import 'gig_mode_screen.dart';
 import 'preset_detail_screen.dart';
 import 'tuner_metronome_screen.dart';
 
@@ -27,6 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _savedSearchController = TextEditingController();
 
   int _tabIndex = 0;
+  int _savedSubTab = 0;
   bool _loadingGear = true;
   bool _generating = false;
   String? _errorText;
@@ -35,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<GearItem> _userGear = [];
   List<SongRigPreset> _savedPresets = [];
+  List<RigSetlist> _setlists = [];
 
   static const List<String> _quickSongs = [
     'Pink Floyd - Comfortably Numb',
@@ -69,10 +73,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadData() async {
     final gear = await _storage.loadUserGear();
     final presets = await _storage.loadSavedPresets();
+    final setlists = await _storage.loadSetlists();
     if (!mounted) return;
     setState(() {
       _userGear = gear;
       _savedPresets = presets;
+      _setlists = setlists;
       _loadingGear = false;
     });
   }
@@ -123,6 +129,126 @@ class _HomeScreenState extends State<HomeScreen> {
         .toList();
     setState(() => _savedPresets = updated);
     await _storage.savePresets(updated);
+  }
+
+  Future<void> _saveOrUpdateSetlist(RigSetlist setlist) async {
+    final idx = _setlists.indexWhere((s) => s.id == setlist.id);
+    final updated = List<RigSetlist>.from(_setlists);
+    if (idx == -1) {
+      updated.insert(0, setlist);
+    } else {
+      updated[idx] = setlist;
+    }
+    setState(() => _setlists = updated);
+    await _storage.saveSetlists(updated);
+  }
+
+  Future<void> _confirmDeleteSetlist(RigSetlist setlist) async {
+    final i18n = I18nService.instance;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: RigColors.bgCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: RigColors.border),
+        ),
+        title: Text(
+          i18n.deleteSetlistTitle,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: RigColors.textPrimary,
+          ),
+        ),
+        content: Text(
+          i18n.deleteSetlistMessage(setlist.name),
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: RigColors.textSecondary,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(
+              i18n.cancelBtn,
+              style: const TextStyle(color: RigColors.textSecondary),
+            ),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: RigColors.ledRed,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(i18n.deleteBtn),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final updated = _setlists.where((s) => s.id != setlist.id).toList();
+    setState(() => _setlists = updated);
+    await _storage.saveSetlists(updated);
+  }
+
+  List<SongRigPreset> _resolveSetlistPresets(RigSetlist setlist) {
+    final byId = {for (final p in _savedPresets) p.id: p};
+    return [
+      for (final id in setlist.presetIds)
+        if (byId.containsKey(id)) byId[id]!,
+    ];
+  }
+
+  Future<void> _openSetlistEditor([RigSetlist? existing]) async {
+    final i18n = I18nService.instance;
+    if (_savedPresets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(i18n.needSavedPresetsForSetlist),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final result = await showModalBottomSheet<RigSetlist>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RigColors.bgSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => _SetlistEditorSheet(
+        existing: existing,
+        availablePresets: _savedPresets,
+      ),
+    );
+    if (result != null) {
+      await _saveOrUpdateSetlist(result);
+    }
+  }
+
+  Future<void> _launchGigMode(RigSetlist setlist) async {
+    final resolved = _resolveSetlistPresets(setlist);
+    if (resolved.isEmpty) {
+      await _openSetlistEditor(setlist);
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GigModeScreen(
+          setlist: setlist,
+          presets: resolved,
+          userGear: _userGear,
+          allSavedPresets: _savedPresets,
+          onToggleSavePreset: _toggleSavePreset,
+          onUpdatePreset: _updateSavedPreset,
+        ),
+      ),
+    );
   }
 
   Future<void> _restoreBackup(
@@ -958,6 +1084,286 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSavedPresetsTab() {
     final i18n = I18nService.instance;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: RigColors.bgSurface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: RigColors.border),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _savedSegmentButton(
+                    key: const Key('saved_subtab_tones'),
+                    selected: _savedSubTab == 0,
+                    icon: LucideIcons.bookmark,
+                    label: '${i18n.savedTonesSegment} (${_savedPresets.length})',
+                    onTap: () => setState(() => _savedSubTab = 0),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: _savedSegmentButton(
+                    key: const Key('saved_subtab_setlists'),
+                    selected: _savedSubTab == 1,
+                    icon: LucideIcons.listMusic,
+                    label: '${i18n.setlistsSegment} (${_setlists.length})',
+                    onTap: () => setState(() => _savedSubTab = 1),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: _savedSubTab == 0
+              ? _buildSavedTonesListView()
+              : _buildSetlistsView(),
+        ),
+      ],
+    );
+  }
+
+  Widget _savedSegmentButton({
+    required Key key,
+    required bool selected,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: selected ? RigColors.amber.withValues(alpha: 0.2) : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 14,
+                color: selected ? RigColors.amberLight : RigColors.textMuted,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: selected ? RigColors.amberLight : RigColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSetlistsView() {
+    final i18n = I18nService.instance;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              key: const Key('new_setlist_btn'),
+              onPressed: () => _openSetlistEditor(),
+              style: FilledButton.styleFrom(
+                backgroundColor: RigColors.amber,
+                foregroundColor: RigColors.bgPrimary,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(LucideIcons.plus, size: 17),
+              label: Text(
+                i18n.newSetlistBtn,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: _setlists.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 60,
+                          height: 60,
+                          decoration: BoxDecoration(
+                            color: RigColors.bgSurface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: RigColors.border),
+                          ),
+                          child: const Icon(
+                            LucideIcons.listMusic,
+                            size: 28,
+                            color: RigColors.amberLight,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          i18n.noSetlistsYet,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: RigColors.textSecondary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 36),
+                  itemCount: _setlists.length,
+                  itemBuilder: (context, index) {
+                    final setlist = _setlists[index];
+                    final resolved = _resolveSetlistPresets(setlist);
+                    final tunings = resolved.map((p) => p.tuning).toSet().take(3).join(' • ');
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: RigColors.bgCard,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: RigColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                LucideIcons.listMusic,
+                                size: 18,
+                                color: RigColors.amberLight,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  setlist.name,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: RigColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => _openSetlistEditor(setlist),
+                                icon: const Icon(
+                                  LucideIcons.pencil,
+                                  size: 16,
+                                  color: RigColors.textSecondary,
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => _confirmDeleteSetlist(setlist),
+                                icon: const Icon(
+                                  LucideIcons.trash2,
+                                  size: 16,
+                                  color: RigColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (setlist.notes.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              setlist.notes,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: RigColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 6),
+                          Text(
+                            tunings.isNotEmpty
+                                ? '${i18n.setlistSongCount(resolved.length)} • $tunings'
+                                : i18n.setlistSongCount(resolved.length),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: RigColors.guitarCyan,
+                            ),
+                          ),
+                          if (resolved.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              resolved
+                                  .asMap()
+                                  .entries
+                                  .take(4)
+                                  .map((e) => '${e.key + 1}. ${e.value.songTitle}')
+                                  .join('   '),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: RigColors.textMuted,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.tonalIcon(
+                              onPressed: () => _launchGigMode(setlist),
+                              style: FilledButton.styleFrom(
+                                backgroundColor:
+                                    RigColors.amber.withValues(alpha: 0.2),
+                                foregroundColor: RigColors.amberLight,
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                              ),
+                              icon: const Icon(LucideIcons.play, size: 15),
+                              label: Text(
+                                i18n.launchGigModeBtn,
+                                style: const TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSavedTonesListView() {
+    final i18n = I18nService.instance;
     if (_savedPresets.isEmpty) {
       return Center(
         child: Padding(
@@ -1238,6 +1644,315 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _SetlistEditorSheet extends StatefulWidget {
+  const _SetlistEditorSheet({
+    this.existing,
+    required this.availablePresets,
+  });
+
+  final RigSetlist? existing;
+  final List<SongRigPreset> availablePresets;
+
+  @override
+  State<_SetlistEditorSheet> createState() => _SetlistEditorSheetState();
+}
+
+class _SetlistEditorSheetState extends State<_SetlistEditorSheet> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _notesCtrl;
+  late List<String> _selectedIds;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.existing?.name ?? '');
+    _notesCtrl = TextEditingController(text: widget.existing?.notes ?? '');
+    final validIds = widget.availablePresets.map((p) => p.id).toSet();
+    _selectedIds = [
+      for (final id in widget.existing?.presetIds ?? const <String>[])
+        if (validIds.contains(id)) id,
+    ];
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  void _moveUp(int index) {
+    if (index <= 0) return;
+    setState(() {
+      final item = _selectedIds.removeAt(index);
+      _selectedIds.insert(index - 1, item);
+    });
+  }
+
+  void _moveDown(int index) {
+    if (index >= _selectedIds.length - 1) return;
+    setState(() {
+      final item = _selectedIds.removeAt(index);
+      _selectedIds.insert(index + 1, item);
+    });
+  }
+
+  void _togglePreset(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _save() {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+    final now = DateTime.now();
+    final setlist = RigSetlist(
+      id: widget.existing?.id ?? 'setlist_${now.millisecondsSinceEpoch}',
+      name: name,
+      notes: _notesCtrl.text.trim(),
+      presetIds: List<String>.from(_selectedIds),
+      createdAt: widget.existing?.createdAt ?? now,
+      updatedAt: now,
+    );
+    Navigator.of(context).pop(setlist);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i18n = I18nService.instance;
+    final byId = {for (final p in widget.availablePresets) p.id: p};
+    final unselected = widget.availablePresets
+        .where((p) => !_selectedIds.contains(p.id))
+        .toList();
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          14,
+          16,
+          MediaQuery.of(context).viewInsets.bottom + 16,
+        ),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.78,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.existing == null
+                          ? i18n.newSetlistBtn
+                          : i18n.editSetlistTitle,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: RigColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(LucideIcons.x, size: 18),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _nameCtrl,
+                autofocus: widget.existing == null,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: i18n.setlistNameLabel,
+                  prefixIcon: const Icon(
+                    LucideIcons.listMusic,
+                    size: 18,
+                    color: RigColors.amberLight,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _notesCtrl,
+                decoration: InputDecoration(
+                  labelText: i18n.setlistNotesLabel,
+                  prefixIcon: const Icon(
+                    LucideIcons.stickyNote,
+                    size: 18,
+                    color: RigColors.textMuted,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '${i18n.setlistSelectSongsLabel} (${_selectedIds.length})',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: RigColors.amberLight,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (var i = 0; i < _selectedIds.length; i++)
+                      if (byId[_selectedIds[i]] != null) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: RigColors.amber.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: RigColors.amber.withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 22,
+                                child: Text(
+                                  '${i + 1}.',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w900,
+                                    color: RigColors.amberLight,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      byId[_selectedIds[i]]!.songTitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: RigColors.textPrimary,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${byId[_selectedIds[i]]!.tuning} • ${byId[_selectedIds[i]]!.tempoBpm} BPM',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: RigColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: i > 0 ? () => _moveUp(i) : null,
+                                icon: const Icon(LucideIcons.chevronUp, size: 16),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: i < _selectedIds.length - 1
+                                    ? () => _moveDown(i)
+                                    : null,
+                                icon: const Icon(LucideIcons.chevronDown, size: 16),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => _togglePreset(_selectedIds[i]),
+                                icon: const Icon(
+                                  LucideIcons.x,
+                                  size: 16,
+                                  color: RigColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    for (final preset in unselected)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: RigColors.border),
+                        ),
+                        child: Material(
+                          color: RigColors.bgCard,
+                          borderRadius: BorderRadius.circular(12),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            dense: true,
+                            onTap: () => _togglePreset(preset.id),
+                            leading: const Icon(
+                              LucideIcons.plusCircle,
+                              size: 18,
+                              color: RigColors.textSecondary,
+                            ),
+                            title: Text(
+                              preset.songTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: RigColors.textPrimary,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${preset.artist.isNotEmpty ? "${preset.artist} • " : ""}${preset.tuning}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: RigColors.textMuted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _nameCtrl.text.trim().isNotEmpty ? _save : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: RigColors.amber,
+                    foregroundColor: RigColors.bgPrimary,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: Text(
+                    i18n.saveBtn,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

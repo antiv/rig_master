@@ -3891,4 +3891,370 @@ class I18nService {
         return 'Učitano $gearCount uređaja i $presetCount preseta!';
     }
   }
+
+  // --- SETLISTS & GIG MODE ---
+
+  String get savedTonesSegment {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Saved Tones';
+      case AppLanguage.de:
+        return 'Gespeicherte Töne';
+      case AppLanguage.fr:
+        return 'Sons enregistrés';
+      case AppLanguage.es:
+        return 'Tonos guardados';
+      case AppLanguage.sr:
+        return 'Sačuvani tonovi';
+    }
+  }
+
+  String get setlistsSegment {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Setlists';
+      case AppLanguage.de:
+        return 'Setlists';
+      case AppLanguage.fr:
+        return 'Setlists';
+      case AppLanguage.es:
+        return 'Setlists';
+      case AppLanguage.sr:
+        return 'Setliste';
+    }
+  }
+
+  String get newSetlistBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'New Setlist';
+      case AppLanguage.de:
+        return 'Neue Setlist';
+      case AppLanguage.fr:
+        return 'Nouvelle setlist';
+      case AppLanguage.es:
+        return 'Nueva setlist';
+      case AppLanguage.sr:
+        return 'Nova setlista';
+    }
+  }
+
+  String get editSetlistTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Edit Setlist';
+      case AppLanguage.de:
+        return 'Setlist bearbeiten';
+      case AppLanguage.fr:
+        return 'Modifier la setlist';
+      case AppLanguage.es:
+        return 'Editar setlist';
+      case AppLanguage.sr:
+        return 'Izmeni setlistu';
+    }
+  }
+
+  String get setlistNameLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Setlist name (e.g. Friday Rehearsal, Club Gig)';
+      case AppLanguage.de:
+        return 'Setlist-Name (z. B. Probe Freitag, Club-Gig)';
+      case AppLanguage.fr:
+        return 'Nom de la setlist (ex. Répète vendredi, Concert)';
+      case AppLanguage.es:
+        return 'Nombre de la setlist (ej. Ensayo viernes, Concierto)';
+      case AppLanguage.sr:
+        return 'Naziv setliste (npr. Proba petak, Svirka klub)';
+    }
+  }
+
+  String get setlistNotesLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Venue / notes (optional)';
+      case AppLanguage.de:
+        return 'Ort / Notizen (optional)';
+      case AppLanguage.fr:
+        return 'Lieu / notes (optionnel)';
+      case AppLanguage.es:
+        return 'Lugar / notas (opcional)';
+      case AppLanguage.sr:
+        return 'Mesto / napomene (opciono)';
+    }
+  }
+
+  String get setlistSelectSongsLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Select & order songs';
+      case AppLanguage.de:
+        return 'Songs auswählen & sortieren';
+      case AppLanguage.fr:
+        return 'Sélectionner et ordonner les morceaux';
+      case AppLanguage.es:
+        return 'Seleccionar y ordenar canciones';
+      case AppLanguage.sr:
+        return 'Izaberi i poredaj pesme';
+    }
+  }
+
+  String get noSetlistsYet {
+    switch (language) {
+      case AppLanguage.en:
+        return 'No setlists yet. Group your saved songs for rehearsal or live gigs and launch Gig Mode!';
+      case AppLanguage.de:
+        return 'Noch keine Setlists. Gruppiere deine gespeicherten Songs für Proben oder Gigs und starte den Gig-Modus!';
+      case AppLanguage.fr:
+        return 'Aucune setlist pour le moment. Regroupez vos morceaux pour les répétitions ou concerts et lancez le Mode Scène !';
+      case AppLanguage.es:
+        return 'Aún no hay setlists. Agrupa tus canciones guardadas para ensayos o conciertos y abre el Modo Directo.';
+      case AppLanguage.sr:
+        return 'Još nemaš setliste. Grupiši sačuvane pesme za probu ili svirku i pokreni Gig Mode!';
+    }
+  }
+
+  String get needSavedPresetsForSetlist {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Save at least one song preset first to build a setlist.';
+      case AppLanguage.de:
+        return 'Speichere zuerst mindestens einen Song-Preset, um eine Setlist zu erstellen.';
+      case AppLanguage.fr:
+        return 'Enregistrez d’abord au moins un preset de morceau pour créer une setlist.';
+      case AppLanguage.es:
+        return 'Guarda al menos un preset de canción primero para crear una setlist.';
+      case AppLanguage.sr:
+        return 'Sačuvaj bar jednu pesmu da bi napravio setlistu.';
+    }
+  }
+
+  String setlistSongCount(int count) {
+    switch (language) {
+      case AppLanguage.en:
+        return count == 1 ? '1 song' : '$count songs';
+      case AppLanguage.de:
+        return count == 1 ? '1 Song' : '$count Songs';
+      case AppLanguage.fr:
+        return count == 1 ? '1 morceau' : '$count morceaux';
+      case AppLanguage.es:
+        return count == 1 ? '1 canción' : '$count canciones';
+      case AppLanguage.sr:
+        if (count == 1) return '1 pesma';
+        if (count >= 2 && count <= 4) return '$count pesme';
+        return '$count pesama';
+    }
+  }
+
+  String get launchGigModeBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Gig Mode';
+      case AppLanguage.de:
+        return 'Gig-Modus';
+      case AppLanguage.fr:
+        return 'Mode Scène';
+      case AppLanguage.es:
+        return 'Modo Directo';
+      case AppLanguage.sr:
+        return 'Gig Mode';
+    }
+  }
+
+  String get gigModeTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Gig Mode';
+      case AppLanguage.de:
+        return 'Gig-Modus';
+      case AppLanguage.fr:
+        return 'Mode Scène';
+      case AppLanguage.es:
+        return 'Modo Directo';
+      case AppLanguage.sr:
+        return 'Gig Mode';
+    }
+  }
+
+  String get gigModePrevSong {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Previous';
+      case AppLanguage.de:
+        return 'Zurück';
+      case AppLanguage.fr:
+        return 'Précédent';
+      case AppLanguage.es:
+        return 'Anterior';
+      case AppLanguage.sr:
+        return 'Prethodna';
+    }
+  }
+
+  String get gigModeNextSong {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Next';
+      case AppLanguage.de:
+        return 'Weiter';
+      case AppLanguage.fr:
+        return 'Suivant';
+      case AppLanguage.es:
+        return 'Siguiente';
+      case AppLanguage.sr:
+        return 'Sledeća';
+    }
+  }
+
+  String get gigModeNextUpLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'NEXT UP';
+      case AppLanguage.de:
+        return 'ALS NÄCHSTES';
+      case AppLanguage.fr:
+        return 'À SUIVRE';
+      case AppLanguage.es:
+        return 'SIGUIENTE';
+      case AppLanguage.sr:
+        return 'SLEDEĆA';
+    }
+  }
+
+  String get gigModeEndOfSet {
+    switch (language) {
+      case AppLanguage.en:
+        return 'End of setlist';
+      case AppLanguage.de:
+        return 'Ende der Setlist';
+      case AppLanguage.fr:
+        return 'Fin de la setlist';
+      case AppLanguage.es:
+        return 'Fin de la setlist';
+      case AppLanguage.sr:
+        return 'Kraj setliste';
+    }
+  }
+
+  String get gigModeOpenFullRig {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Full Knobs';
+      case AppLanguage.de:
+        return 'Alle Regler';
+      case AppLanguage.fr:
+        return 'Tous les réglages';
+      case AppLanguage.es:
+        return 'Controles completos';
+      case AppLanguage.sr:
+        return 'Svi potenciometri';
+    }
+  }
+
+  String get deleteSetlistTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Delete setlist?';
+      case AppLanguage.de:
+        return 'Setlist löschen?';
+      case AppLanguage.fr:
+        return 'Supprimer la setlist ?';
+      case AppLanguage.es:
+        return '¿Eliminar setlist?';
+      case AppLanguage.sr:
+        return 'Obrisati setlistu?';
+    }
+  }
+
+  String deleteSetlistMessage(String name) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Setlist "$name" will be removed. Your saved song presets remain untouched.';
+      case AppLanguage.de:
+        return 'Die Setlist "$name" wird entfernt. Deine gespeicherten Song-Presets bleiben erhalten.';
+      case AppLanguage.fr:
+        return 'La setlist "$name" sera supprimée. Vos presets de morceaux restent intacts.';
+      case AppLanguage.es:
+        return 'La setlist "$name" se eliminará. Tus presets guardados permanecerán intactos.';
+      case AppLanguage.sr:
+        return 'Setlista "$name" biće obrisana. Tvoji sačuvani preseti pesama ostaju sačuvani.';
+    }
+  }
+
+  // --- VISUAL RIG CARD SHARE ---
+
+  String get shareAsTextOption {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Share as Text';
+      case AppLanguage.de:
+        return 'Als Text teilen';
+      case AppLanguage.fr:
+        return 'Partager en texte';
+      case AppLanguage.es:
+        return 'Compartir como texto';
+      case AppLanguage.sr:
+        return 'Podeli kao tekst';
+    }
+  }
+
+  String get shareAsRigCardOption {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Share Rig Card (Image)';
+      case AppLanguage.de:
+        return 'Rig-Karte teilen (Bild)';
+      case AppLanguage.fr:
+        return 'Partager Carte Rig (Image)';
+      case AppLanguage.es:
+        return 'Compartir Tarjeta Rig (Imagen)';
+      case AppLanguage.sr:
+        return 'Podeli Rig Karticu (Slika)';
+    }
+  }
+
+  String get rigCardPreviewTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Rig Card Preview';
+      case AppLanguage.de:
+        return 'Rig-Karten-Vorschau';
+      case AppLanguage.fr:
+        return 'Aperçu de la Carte Rig';
+      case AppLanguage.es:
+        return 'Vista previa de Tarjeta Rig';
+      case AppLanguage.sr:
+        return 'Pregled Rig Kartice';
+    }
+  }
+
+  String get shareImageNowBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Share PNG Image';
+      case AppLanguage.de:
+        return 'PNG-Bild teilen';
+      case AppLanguage.fr:
+        return 'Partager l’image PNG';
+      case AppLanguage.es:
+        return 'Compartir imagen PNG';
+      case AppLanguage.sr:
+        return 'Podeli PNG sliku';
+    }
+  }
+
+  String get rigCardFooterCaption {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Dialed with RigMaster';
+      case AppLanguage.de:
+        return 'Eingestellt mit RigMaster';
+      case AppLanguage.fr:
+        return 'Réglé avec RigMaster';
+      case AppLanguage.es:
+        return 'Ajustado con RigMaster';
+      case AppLanguage.sr:
+        return 'Podešeno u RigMaster aplikaciji';
+    }
+  }
 }
