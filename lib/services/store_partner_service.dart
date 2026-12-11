@@ -332,53 +332,120 @@ class StorePartnerService {
     return uri.replace(queryParameters: params).toString();
   }
 
-  /// Predlaže 1–2 relevantne pedale iz kataloga koje korisnik NEMA u svojoj garaži,
-  /// a koje prirodno dopunjuju dati preset (npr. Overdrive ili Delay za solo).
-  List<GearItem> recommendMissingPedals({
+  /// Predlaže do 2 relevantna uređaja iz kataloga (pedale, gitare ili pojačala/modelere)
+  /// koje korisnik NEMA u svojoj garaži, a koji prirodno dopunjuju dati preset.
+  List<GearItem> recommendUpgradeGear({
     required SongRigPreset preset,
     required List<GearItem> userGear,
   }) {
     final ownedIds = userGear.map((g) => g.id).toSet();
-    final ownedPedalTypes = userGear
+
+    final ownedGuitarsText = userGear
+        .where((g) => g.category == GearCategory.guitar)
+        .map((g) => '${g.name} ${g.subType}'.toLowerCase())
+        .join(' ');
+    final ownedAmps =
+        userGear.where((g) => g.category == GearCategory.amp).toList();
+    final ownedAmpsText = ownedAmps
+        .map((g) => '${g.brand} ${g.name} ${g.subType}'.toLowerCase())
+        .join(' ');
+    final ownedPedalsText = userGear
         .where((g) => g.category == GearCategory.pedal)
         .map((g) => '${g.name} ${g.subType}'.toLowerCase())
         .join(' ');
 
-    final hasDrive = ownedPedalTypes.contains('overdrive') ||
-        ownedPedalTypes.contains('screamer') ||
-        ownedPedalTypes.contains('distortion') ||
-        ownedPedalTypes.contains('fuzz') ||
-        ownedPedalTypes.contains('multi-fx');
-    final hasDelay = ownedPedalTypes.contains('delay') ||
-        ownedPedalTypes.contains('echo') ||
-        ownedPedalTypes.contains('multi-fx');
-    final hasReverb = ownedPedalTypes.contains('reverb') ||
-        ownedPedalTypes.contains('multi-fx');
+    final hasSingleCoil = ownedGuitarsText.contains('single') ||
+        ownedGuitarsText.contains('strat') ||
+        ownedGuitarsText.contains('tele') ||
+        ownedGuitarsText.contains('p90') ||
+        ownedGuitarsText.contains('coil-split');
+    final hasHumbucker = ownedGuitarsText.contains('humbucker') ||
+        ownedGuitarsText.contains('hh') ||
+        ownedGuitarsText.contains('hss') ||
+        ownedGuitarsText.contains('les paul') ||
+        ownedGuitarsText.contains('sg');
+
+    final hasOnlyBasicAmp = ownedAmps.isEmpty ||
+        (ownedAmps.length == 1 &&
+            (ownedAmpsText.contains('frontman') ||
+                ownedAmpsText.contains('mg15') ||
+                ownedAmpsText.contains('rage') ||
+                ownedAmpsText.contains('debut') ||
+                ownedAmpsText.contains('sqoe') ||
+                ownedAmpsText.contains('practice')));
+
+    final hasDrive = ownedPedalsText.contains('overdrive') ||
+        ownedPedalsText.contains('screamer') ||
+        ownedPedalsText.contains('distortion') ||
+        ownedPedalsText.contains('fuzz') ||
+        ownedPedalsText.contains('multi-fx');
+    final hasDelay = ownedPedalsText.contains('delay') ||
+        ownedPedalsText.contains('echo') ||
+        ownedPedalsText.contains('multi-fx');
+    final hasReverb = ownedPedalsText.contains('reverb') ||
+        ownedPedalsText.contains('multi-fx');
 
     final vibe =
         '${preset.genreOrVibe} ${preset.songTitle} ${preset.artist}'.toLowerCase();
     final isHeavy = vibe.contains('metal') ||
         vibe.contains('grunge') ||
         vibe.contains('hard rock') ||
-        vibe.contains('punk');
+        vibe.contains('punk') ||
+        vibe.contains('metallica') ||
+        vibe.contains('ac/dc') ||
+        vibe.contains('guns');
+    final wantsSingleCoil = vibe.contains('pink floyd') ||
+        vibe.contains('gilmour') ||
+        vibe.contains('hendrix') ||
+        vibe.contains('dire straits') ||
+        vibe.contains('john mayer') ||
+        vibe.contains('srv') ||
+        vibe.contains('blues') ||
+        vibe.contains('funk') ||
+        vibe.contains('clean');
 
     final candidateIds = <String>[];
+
+    // 1. Ključna nedostajuća pedala (brz i pristupačan upgrade)
     if (!hasDrive) {
       candidateIds.add(isHeavy ? 'pdl_boss_ds1' : 'pdl_ibanez_ts9');
-    }
-    if (!hasDelay) {
+    } else if (!hasDelay) {
       candidateIds.add('pdl_boss_dd8');
     }
-    if (!hasReverb && candidateIds.length < 2) {
-      candidateIds.add('pdl_boss_rv6');
+
+    // 2. Gitara ako žanr traži drugačiji tip magneta od onoga što korisnik ima
+    if (isHeavy && !hasHumbucker) {
+      candidateIds.add('gtr_gibson_les_paul');
+    } else if (wantsSingleCoil && !hasSingleCoil) {
+      candidateIds.add('gtr_fender_strat_sss');
     }
 
+    // 3. Pojačalo / digitalni modeler za korisnike sa bazičnim sobnim pojačalom
+    if (hasOnlyBasicAmp) {
+      candidateIds.add(
+        ownedIds.contains('amp_boss_katana')
+            ? 'amp_positive_grid_spark_2'
+            : 'amp_boss_katana',
+      );
+    }
+
+    // 4. Dopuna do 2 preporuke (Delay, Reverb ili popularan modeler)
+    if (!hasDelay) candidateIds.add('pdl_boss_dd8');
+    if (!hasReverb) candidateIds.add('pdl_boss_rv6');
+    candidateIds.addAll([
+      'amp_positive_grid_spark_2',
+      'amp_boss_katana',
+      'amp_line6_hx_stomp',
+    ]);
+
     final result = <GearItem>[];
+    final added = <String>{};
     for (final id in candidateIds) {
-      if (ownedIds.contains(id)) continue;
+      if (ownedIds.contains(id) || added.contains(id)) continue;
       final match = kBuiltInGearCatalog.where((g) => g.id == id);
       if (match.isNotEmpty) {
         result.add(match.first);
+        added.add(id);
       }
       if (result.length >= 2) break;
     }

@@ -392,7 +392,7 @@ class _PresetDetailScreenState extends State<PresetDetailScreen> {
     final partner = partnerService.activePartner();
     if (partner == null) return const SizedBox.shrink();
 
-    final recommended = partnerService.recommendMissingPedals(
+    final recommended = partnerService.recommendUpgradeGear(
       preset: preset,
       userGear: widget.userGear,
     );

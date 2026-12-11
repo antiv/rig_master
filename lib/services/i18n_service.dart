@@ -4278,15 +4278,15 @@ class I18nService {
   String upgradeToneCardSubtitle(String storeName) {
     switch (language) {
       case AppLanguage.en:
-        return 'Missing a key pedal for this song? Check current prices at $storeName.';
+        return 'Want an even closer tone for this song? Check matching guitars, amps & pedals at $storeName.';
       case AppLanguage.de:
-        return 'Fehlt ein wichtiges Pedal für diesen Song? Aktuelle Preise bei $storeName ansehen.';
+        return 'Noch näher am Original-Sound? Passende Gitarren, Amps & Pedale bei $storeName ansehen.';
       case AppLanguage.fr:
-        return 'Il vous manque une pédale clé pour ce morceau ? Voir les prix chez $storeName.';
+        return 'Envie d’un son encore plus fidèle ? Voir guitares, amplis et pédales adaptés chez $storeName.';
       case AppLanguage.es:
-        return '¿Te falta un pedal clave para este tema? Mira precios en $storeName.';
+        return '¿Quieres un tono aún más fiel? Mira guitarras, amplis y pedales recomendados en $storeName.';
       case AppLanguage.sr:
-        return 'Fali ti pedala za još verniji zvuk ove pesme? Pogledaj ponudu u $storeName.';
+        return 'Želiš još verniji ton za ovu pesmu? Pogledaj preporučene gitare, pojačala i pedale u $storeName.';
     }
   }
 

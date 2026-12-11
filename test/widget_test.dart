@@ -1474,38 +1474,48 @@ void main() {
       expect(searchOffer.url, contains('utm_campaign=catalog_browse'));
     });
 
-    test('recommendMissingPedals predlaže samo pedale koje korisnik nema u garaži', () {
+    test('recommendUpgradeGear predlaže pedale, gitare i pojačala koja korisnik nema u garaži', () {
       final svc = StorePartnerService.instance;
       final engine = ToneEngineService();
-      final minimalGear = [
+
+      // Korisnik ima samo Single-Coil Strat + Katana (nema Humbucker ni pedale) -> za Metallicu predlaže DS-1 i Les Paul
+      final stratOnlyGear = [
         kBuiltInGearCatalog.firstWhere((g) => g.id == 'gtr_fender_strat_sss'),
         kBuiltInGearCatalog.firstWhere((g) => g.id == 'amp_boss_katana'),
       ];
-      final preset = engine.buildAlgorithmicPreset(
-        songQuery: 'Pink Floyd - Comfortably Numb',
-        guitars: [minimalGear[0]],
-        amps: [minimalGear[1]],
+      final metalPreset = engine.buildAlgorithmicPreset(
+        songQuery: 'Metallica - Master of Puppets',
+        guitars: [stratOnlyGear[0]],
+        amps: [stratOnlyGear[1]],
         pedals: const [],
       );
-
-      final recs = svc.recommendMissingPedals(
-        preset: preset,
-        userGear: minimalGear,
+      final metalRecs = svc.recommendUpgradeGear(
+        preset: metalPreset,
+        userGear: stratOnlyGear,
       );
-      expect(recs.length, 2);
-      expect(recs.map((g) => g.id), containsAll(['pdl_ibanez_ts9', 'pdl_boss_dd8']));
+      expect(metalRecs.length, 2);
+      expect(metalRecs.map((g) => g.id), containsAll(['pdl_boss_ds1', 'gtr_gibson_les_paul']));
 
-      // Ako korisnik već ima drive, delay i reverb -> nema preporuka
-      final fullGear = [
-        ...minimalGear,
+      // Korisnik sa bazičnim sobnim pojačalom (Frontman 20G) + pedale -> predlaže Boss Katana upgrade
+      final basicAmpGear = [
+        kBuiltInGearCatalog.firstWhere((g) => g.id == 'gtr_fender_strat_sss'),
+        kBuiltInGearCatalog.firstWhere((g) => g.id == 'amp_fender_frontman_20g'),
         kBuiltInGearCatalog.firstWhere((g) => g.id == 'pdl_ibanez_ts9'),
         kBuiltInGearCatalog.firstWhere((g) => g.id == 'pdl_boss_dd8'),
         kBuiltInGearCatalog.firstWhere((g) => g.id == 'pdl_boss_rv6'),
       ];
-      expect(
-        svc.recommendMissingPedals(preset: preset, userGear: fullGear),
-        isEmpty,
+      final floydPreset = engine.buildAlgorithmicPreset(
+        songQuery: 'Pink Floyd - Comfortably Numb',
+        guitars: [basicAmpGear[0]],
+        amps: [basicAmpGear[1]],
+        pedals: basicAmpGear.sublist(2),
       );
+      final ampRecs = svc.recommendUpgradeGear(
+        preset: floydPreset,
+        userGear: basicAmpGear,
+      );
+      expect(ampRecs, isNotEmpty);
+      expect(ampRecs.first.id, 'amp_boss_katana');
     });
   });
 }
