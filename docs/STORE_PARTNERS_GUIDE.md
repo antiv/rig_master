@@ -131,9 +131,10 @@ Kada želiš tačne cene i direktne stranice proizvoda:
 - **Format linka:** `?affid=TVOJ_BROJ` (ili `&affid=TVOJ_BROJ` ako URL već ima query parametre).
   - Pretraga: `https://www.thomann.de/intl/search_dir.html?sw={query}&affid=TVOJ_BROJ`
   - Direktan proizvod: `https://www.thomann.de/intl/ibanez_ts9.htm?affid=TVOJ_BROJ`
-- **Cookie trajanje:** Tipično 30 dana (važi na celu korpu — dobijaš proviziju čak i ako korisnik klikne na pedalu, a kupi gitaru ili pojačalo).
-- **Isplata:** **Zbirno, mesečno** (nakon verifikacije porudžbina posle 30-dnevnog roka za povrat robe).
-- **Minimalni prag isplate:** **€50** (ako je balans ispod €50, prenosi se u sledeći mesec). U Clickfire panelu preporučuje se podizanje praga na **€200–€500** radi uštede na bankarskim provizijama.
+- **Stope provizije:** **2%** (forumi/mreže), **3.5%** (sajtovi/aplikacije/magazini), do **4.5%** (content creators).
+- **Cookie trajanje:** **14 dana** (važi na celu korpu — dobijaš proviziju čak i ako korisnik klikne na pedalu, a kupi gitaru ili pojačalo).
+- **Isplata:** **Zbirno, mesečno** (nakon verifikacije porudžbina posle roka za povrat robe).
+- **Minimalni prag isplate:** Automatski obračun i isplata se pokreću čim balans dostigne **€50** (ispod €50 balans se prenosi u sledeći mesec). Pošto javno nije dokumentovano samostalno podizanje praga u Clickfire panelu, za non-EU banku (Srbija) najbolje je poslati upit na **`affiliate@thomann.de`** da li mogu ručno da podignu prag na **€200–€500** radi uštede na SWIFT provizijama.
 - **Način isplate u Srbiju:** Direktan bankovni transfer u EUR na devizni račun firme.
 
 ### 2) Reverb — *Prioritet #2 za SAD, Kanadu, LATAM i ostatak sveta*
