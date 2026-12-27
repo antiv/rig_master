@@ -116,6 +116,9 @@ Aplikacija automatski određuje tržište korisnika bez ikakvih dodatnih dozvola
 ### Faza 1 — Bez ikakvog feed-a (odmah spremno)
 Dovoljan je samo `searchUrlTemplate`. Aplikacija automatski čisti naziv uređaja od zagrada i kosih crta (npr. `Ibanez TS9 / TS808 Tube Screamer` → `Ibanez TS9`) i otvara pretragu u prodavnici sa tvojim affiliate ID-jem. **Radi za svih 174 ugrađenih modela i za sve custom uređaje prepoznate preko AI-ja.**
 
+- Za standardne linkove (npr. Thomann) koristi se `{query}`.
+- Za deep-link affiliate wrapper mreže (npr. Awin / Reverb `ued=...`, LinkConnector / Sweetwater `url=...`) koristi se `{encodedQuery}` (dvostruko URL-enkodovan upit) uz opciono `"appendUtm": false` kako redirector URL ostao netaknut.
+
 ### Faza 2 — Automatsko osvežavanje cena i direktnih linkova (XML / CSV feed)
 Kada želiš tačne cene i direktne stranice proizvoda:
 1. Od prodavnice (Thomann Clickfire panel ili domaći webshop koji već ima Google Shopping / Eponuda XML feed) preuzmeš link do CSV/XML feed-a.

@@ -157,6 +157,8 @@ class GearItem {
     required this.controls,
     this.description = '',
     this.isCustom = false,
+    this.isEnabled = true,
+    this.unavailableNote = '',
   });
 
   final String id;
@@ -168,6 +170,10 @@ class GearItem {
   final List<GearControlSpec> controls;
   final String description;
   final bool isCustom;
+  /// Da li je oprema trenutno dostupna za slanje u upitima za predlog tona.
+  final bool isEnabled;
+  /// Opciona korisnička napomena kada je oprema privremeno isključena (npr. "Na popravci").
+  final String unavailableNote;
 
   String get fullName => brand.isEmpty ? name : '$brand $name';
 
@@ -194,6 +200,8 @@ class GearItem {
     List<GearControlSpec>? controls,
     String? description,
     bool? isCustom,
+    bool? isEnabled,
+    String? unavailableNote,
   }) {
     return GearItem(
       id: id ?? this.id,
@@ -204,6 +212,8 @@ class GearItem {
       controls: controls ?? this.controls,
       description: description ?? this.description,
       isCustom: isCustom ?? this.isCustom,
+      isEnabled: isEnabled ?? this.isEnabled,
+      unavailableNote: unavailableNote ?? this.unavailableNote,
     );
   }
 
@@ -216,6 +226,8 @@ class GearItem {
         'controls': controls.map((c) => c.toJson()).toList(),
         'description': description,
         'isCustom': isCustom,
+        'isEnabled': isEnabled,
+        'unavailableNote': unavailableNote,
       };
 
   factory GearItem.fromJson(Map<String, dynamic> json) {
@@ -234,6 +246,8 @@ class GearItem {
           const [],
       description: json['description'] as String? ?? '',
       isCustom: json['isCustom'] as bool? ?? false,
+      isEnabled: json['isEnabled'] as bool? ?? true,
+      unavailableNote: json['unavailableNote'] as String? ?? '',
     );
   }
 }

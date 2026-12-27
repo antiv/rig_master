@@ -196,6 +196,7 @@ class StorePartnerService {
               couponLabel: cfg.couponLabel,
               itemOverrides: cfg.itemOverrides,
               enabled: false,
+              appendUtm: cfg.appendUtm,
             );
           } else if (cfg.storeName.isNotEmpty &&
               cfg.searchUrlTemplate.isNotEmpty) {
@@ -308,14 +309,19 @@ class StorePartnerService {
       isDirect = true;
     } else {
       final query = Uri.encodeQueryComponent(buildSearchQuery(item));
-      baseUrl = partner.searchUrlTemplate.replaceAll('{query}', query);
+      final encodedQuery = Uri.encodeQueryComponent(query);
+      baseUrl = partner.searchUrlTemplate
+          .replaceAll('{encodedQuery}', encodedQuery)
+          .replaceAll('{query}', query);
       isDirect = false;
     }
 
-    final taggedUrl = _appendUtmParams(baseUrl, placement: placement);
+    final finalUrl = partner.appendUtm
+        ? _appendUtmParams(baseUrl, placement: placement)
+        : baseUrl;
     return ResolvedGearOffer(
       partner: partner,
-      url: taggedUrl,
+      url: finalUrl,
       priceText: override?.priceText,
       inStock: override?.inStock ?? true,
       isDirectProduct: isDirect,

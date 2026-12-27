@@ -138,12 +138,13 @@ class ToneEngineService {
     PlayingEnvironment environment = PlayingEnvironment.bedroom,
     AppLanguage language = AppLanguage.sr,
   }) async {
+    final enabledGear = availableGear.where((g) => g.isEnabled).toList();
     final guitars =
-        availableGear.where((g) => g.category == GearCategory.guitar).toList();
+        enabledGear.where((g) => g.category == GearCategory.guitar).toList();
     final userAmps =
-        availableGear.where((g) => g.category == GearCategory.amp).toList();
+        enabledGear.where((g) => g.category == GearCategory.amp).toList();
     final pedals =
-        availableGear.where((p) => p.category == GearCategory.pedal).toList();
+        enabledGear.where((p) => p.category == GearCategory.pedal).toList();
 
     final hasAcousticInst = guitars.any(isUnpluggedCapableInstrument);
     final amps = (userAmps.isEmpty && hasAcousticInst)

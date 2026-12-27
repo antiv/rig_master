@@ -34,6 +34,7 @@ class StorePartnerConfig {
     this.couponLabel = '',
     this.itemOverrides = const {},
     this.enabled = true,
+    this.appendUtm = true,
   });
 
   final String marketCode;
@@ -44,6 +45,7 @@ class StorePartnerConfig {
   final String couponLabel;
   final Map<String, StoreProductOffer> itemOverrides;
   final bool enabled;
+  final bool appendUtm;
 
   bool get hasCoupon => couponCode.trim().isNotEmpty;
 
@@ -74,6 +76,7 @@ class StorePartnerConfig {
       couponLabel: (json['couponLabel'] as String? ?? '').trim(),
       itemOverrides: overrides,
       enabled: json['enabled'] as bool? ?? true,
+      appendUtm: json['appendUtm'] as bool? ?? true,
     );
   }
 
@@ -88,6 +91,7 @@ class StorePartnerConfig {
             for (final e in itemOverrides.entries) e.key: e.value.toJson(),
           },
         'enabled': enabled,
+        if (!appendUtm) 'appendUtm': appendUtm,
       };
 }
 

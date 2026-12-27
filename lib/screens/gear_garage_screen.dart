@@ -110,6 +110,10 @@ class GearGarageScreen extends StatelessWidget {
     required IconData icon,
   }) {
     final i18n = I18nService.instance;
+    final activeCount = items.where((g) => g.isEnabled).length;
+    final countText = activeCount < items.length
+        ? '$activeCount/${items.length}'
+        : '${items.length}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -119,7 +123,7 @@ class GearGarageScreen extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '${categoryLabel.toUpperCase()} (${items.length})',
+                '${categoryLabel.toUpperCase()} ($countText)',
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w800,
@@ -171,14 +175,19 @@ class GearGarageScreen extends StatelessWidget {
             ),
           )
         else
-          ...items.map(
-            (item) => Container(
+          ...items.map((item) {
+            final isEnabled = item.isEnabled;
+            final note = item.unavailableNote.trim();
+            return Container(
+              key: Key('gear_card_${item.id}'),
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: RigColors.bgCard,
+                color: isEnabled ? RigColors.bgCard : RigColors.bgSurface,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: RigColors.border),
+                border: Border.all(
+                  color: isEnabled ? RigColors.border : RigColors.borderSubtle,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -198,10 +207,12 @@ class GearGarageScreen extends StatelessWidget {
                                 item.localizedFullName(i18n.language),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: RigColors.textPrimary,
+                                  color: isEnabled
+                                      ? RigColors.textPrimary
+                                      : RigColors.textMuted,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -212,15 +223,55 @@ class GearGarageScreen extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: accentColor,
+                                  color: isEnabled
+                                      ? accentColor
+                                      : accentColor.withValues(alpha: 0.45),
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ),
+                      if (onUpdateGear != null)
+                        IconButton(
+                          key: Key('gear_toggle_${item.id}'),
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
+                          ),
+                          padding: EdgeInsets.zero,
+                          onPressed: () {
+                            if (isEnabled) {
+                              _openDisableGearDialog(context, item);
+                            } else {
+                              onUpdateGear!(
+                                item.copyWith(
+                                  isEnabled: true,
+                                  unavailableNote: '',
+                                ),
+                              );
+                            }
+                          },
+                          tooltip: isEnabled
+                              ? i18n.gearDisableTooltip
+                              : i18n.gearEnableBtn,
+                          icon: Icon(
+                            isEnabled ? LucideIcons.power : LucideIcons.powerOff,
+                            size: 16,
+                            color: isEnabled
+                                ? RigColors.ledGreen
+                                : RigColors.textMuted,
+                          ),
+                        ),
                       if (item.category == GearCategory.guitar)
                         IconButton(
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
+                          ),
+                          padding: EdgeInsets.zero,
                           onPressed: () => TunerMetronomeScreen.open(
                             context,
                             initialTab: StudioToolTab.tuner,
@@ -236,6 +287,12 @@ class GearGarageScreen extends StatelessWidget {
                         ),
                       if (onUpdateGear != null)
                         IconButton(
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
+                          ),
+                          padding: EdgeInsets.zero,
                           onPressed: () => _openEditGearSheet(context, item),
                           tooltip: i18n.editGearTitle,
                           icon: const Icon(
@@ -245,6 +302,12 @@ class GearGarageScreen extends StatelessWidget {
                           ),
                         ),
                       IconButton(
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(
+                          minWidth: 34,
+                          minHeight: 34,
+                        ),
+                        padding: EdgeInsets.zero,
                         onPressed: () => onRemoveGear(item.id),
                         tooltip: i18n.removeBtnTooltip,
                         icon: const Icon(
@@ -255,38 +318,144 @@ class GearGarageScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: item.controls
-                        .map(
-                          (c) => Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: RigColors.bgSurface,
+                  if (!isEnabled) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: RigColors.amber.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: RigColors.amber.withValues(alpha: 0.28),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            LucideIcons.powerOff,
+                            size: 13,
+                            color: RigColors.amberLight,
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: InkWell(
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: RigColors.borderSubtle),
-                            ),
-                            child: Text(
-                              c.localizedLabel(i18n.language),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: RigColors.textSecondary,
+                              onTap: onUpdateGear != null
+                                  ? () => _openDisableGearDialog(
+                                        context,
+                                        item,
+                                        isEditingNote: true,
+                                      )
+                                  : null,
+                              child: Text(
+                                note.isNotEmpty
+                                    ? '${i18n.gearDisabledBadge} · $note'
+                                    : i18n.gearDisabledBadge,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: RigColors.amberLight,
+                                ),
                               ),
                             ),
                           ),
-                        )
-                        .toList(),
+                          if (onUpdateGear != null) ...[
+                            const SizedBox(width: 8),
+                            InkWell(
+                              key: Key('gear_enable_btn_${item.id}'),
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () => onUpdateGear!(
+                                item.copyWith(
+                                  isEnabled: true,
+                                  unavailableNote: '',
+                                ),
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: RigColors.amber.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  i18n.gearEnableBtn,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: RigColors.amberLight,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Opacity(
+                    opacity: isEnabled ? 1.0 : 0.5,
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: item.controls
+                          .map(
+                            (c) => Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: RigColors.bgSurface,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: RigColors.borderSubtle,
+                                ),
+                              ),
+                              child: Text(
+                                c.localizedLabel(i18n.language),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: RigColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
                   ),
                 ],
               ),
-            ),
-          ),
+            );
+          }),
       ],
+    );
+  }
+
+  Future<void> _openDisableGearDialog(
+    BuildContext context,
+    GearItem item, {
+    bool isEditingNote = false,
+  }) async {
+    if (onUpdateGear == null) return;
+    final note = await showDialog<String>(
+      context: context,
+      builder: (_) => _DisableGearNoteDialog(
+        item: item,
+        isEditingNote: isEditingNote,
+      ),
+    );
+    if (note == null) return;
+    onUpdateGear!(
+      item.copyWith(
+        isEnabled: false,
+        unavailableNote: note.trim(),
+      ),
     );
   }
 
@@ -323,6 +492,107 @@ class GearGarageScreen extends StatelessWidget {
   }
 }
 
+class _DisableGearNoteDialog extends StatefulWidget {
+  const _DisableGearNoteDialog({
+    required this.item,
+    required this.isEditingNote,
+  });
+
+  final GearItem item;
+  final bool isEditingNote;
+
+  @override
+  State<_DisableGearNoteDialog> createState() => _DisableGearNoteDialogState();
+}
+
+class _DisableGearNoteDialogState extends State<_DisableGearNoteDialog> {
+  late final TextEditingController _noteCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _noteCtrl = TextEditingController(text: widget.item.unavailableNote);
+  }
+
+  @override
+  void dispose() {
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i18n = I18nService.instance;
+    return AlertDialog(
+      backgroundColor: RigColors.bgCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: RigColors.border),
+      ),
+      title: Text(
+        widget.isEditingNote
+            ? i18n.editNoteTooltip
+            : i18n.disableGearDialogTitle,
+        style: const TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
+          color: RigColors.textPrimary,
+        ),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            i18n.disableGearDialogMessage(
+              widget.item.localizedFullName(i18n.language),
+            ),
+            style: const TextStyle(
+              fontSize: 13,
+              color: RigColors.textSecondary,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            key: const Key('disable_gear_note_field'),
+            controller: _noteCtrl,
+            maxLines: 2,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: i18n.gearUnavailableNoteLabel,
+              hintText: i18n.gearUnavailableNoteHint,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
+            i18n.cancelBtn,
+            style: const TextStyle(color: RigColors.textSecondary),
+          ),
+        ),
+        FilledButton(
+          key: const Key('disable_gear_confirm_btn'),
+          style: FilledButton.styleFrom(
+            backgroundColor: RigColors.amber,
+            foregroundColor: const Color(0xFF111318),
+          ),
+          onPressed: () => Navigator.of(context).pop(_noteCtrl.text.trim()),
+          child: Text(
+            widget.isEditingNote
+                ? i18n.saveChangesBtn
+                : i18n.disableGearConfirmBtn,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 // =============================================================================
 // MODAL ZA IZMENU OPREME I SVIH NJENIH ELEMENATA / KONTROLA
 // =============================================================================
@@ -344,6 +614,8 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _subTypeCtrl;
   late final TextEditingController _descriptionCtrl;
+  late final TextEditingController _unavailableNoteCtrl;
+  late bool _isEnabled;
   late List<_EditableControl> _controls;
 
   @override
@@ -353,6 +625,9 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
     _nameCtrl = TextEditingController(text: widget.item.name);
     _subTypeCtrl = TextEditingController(text: widget.item.subType);
     _descriptionCtrl = TextEditingController(text: widget.item.description);
+    _unavailableNoteCtrl =
+        TextEditingController(text: widget.item.unavailableNote);
+    _isEnabled = widget.item.isEnabled;
 
     _controls = widget.item.controls.map((c) {
       return _EditableControl(
@@ -370,6 +645,7 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
     _nameCtrl.dispose();
     _subTypeCtrl.dispose();
     _descriptionCtrl.dispose();
+    _unavailableNoteCtrl.dispose();
     for (final c in _controls) {
       c.labelCtrl.dispose();
       c.optionsCtrl.dispose();
@@ -433,6 +709,8 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
       description: _descriptionCtrl.text.trim(),
       controls: updatedControls,
       isCustom: true,
+      isEnabled: _isEnabled,
+      unavailableNote: _isEnabled ? '' : _unavailableNoteCtrl.text.trim(),
     );
 
     widget.onUpdate(updatedItem);
@@ -545,6 +823,65 @@ class _EditGearBottomSheetState extends State<_EditGearBottomSheet> {
                       controller: _descriptionCtrl,
                       decoration: InputDecoration(
                         labelText: i18n.gearDescriptionLabel,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Dostupnost za predlog tona + napomena
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: RigColors.bgSurface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _isEnabled
+                              ? RigColors.borderSubtle
+                              : RigColors.amber.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          SwitchListTile(
+                            key: const Key('edit_gear_enabled_switch'),
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            activeThumbColor: RigColors.amber,
+                            title: Text(
+                              i18n.gearAvailableForDialerLabel,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: RigColors.textPrimary,
+                              ),
+                            ),
+                            subtitle: Text(
+                              i18n.gearAvailableForDialerSubtitle,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: RigColors.textSecondary,
+                              ),
+                            ),
+                            value: _isEnabled,
+                            onChanged: (val) => setState(() => _isEnabled = val),
+                          ),
+                          if (!_isEnabled) ...[
+                            const SizedBox(height: 6),
+                            TextField(
+                              key: const Key('edit_gear_unavailable_note'),
+                              controller: _unavailableNoteCtrl,
+                              maxLines: 2,
+                              textCapitalization: TextCapitalization.sentences,
+                              decoration: InputDecoration(
+                                labelText: i18n.gearUnavailableNoteLabel,
+                                hintText: i18n.gearUnavailableNoteHint,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                        ],
                       ),
                     ),
                     const SizedBox(height: 20),

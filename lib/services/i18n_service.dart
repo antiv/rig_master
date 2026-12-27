@@ -4379,4 +4379,381 @@ class I18nService {
         return 'Auto';
     }
   }
+
+  // --- GEAR AVAILABILITY & PER-QUERY SELECTION ---
+
+  String get gearDisabledBadge {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Disabled';
+      case AppLanguage.de:
+        return 'Deaktiviert';
+      case AppLanguage.fr:
+        return 'Désactivé';
+      case AppLanguage.es:
+        return 'Desactivado';
+      case AppLanguage.sr:
+        return 'Isključeno';
+    }
+  }
+
+  String get gearDisableTooltip {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Temporarily disable';
+      case AppLanguage.de:
+        return 'Vorübergehend deaktivieren';
+      case AppLanguage.fr:
+        return 'Désactiver temporairement';
+      case AppLanguage.es:
+        return 'Desactivar temporalmente';
+      case AppLanguage.sr:
+        return 'Privremeno isključi';
+    }
+  }
+
+  String get gearEnableBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Enable';
+      case AppLanguage.de:
+        return 'Aktivieren';
+      case AppLanguage.fr:
+        return 'Activer';
+      case AppLanguage.es:
+        return 'Activar';
+      case AppLanguage.sr:
+        return 'Uključi';
+    }
+  }
+
+  String get disableGearDialogTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Temporarily disable gear';
+      case AppLanguage.de:
+        return 'Equipment vorübergehend deaktivieren';
+      case AppLanguage.fr:
+        return 'Désactiver temporairement';
+      case AppLanguage.es:
+        return 'Desactivar equipo temporalmente';
+      case AppLanguage.sr:
+        return 'Privremeno isključi opremu';
+    }
+  }
+
+  String disableGearDialogMessage(String gearName) {
+    switch (language) {
+      case AppLanguage.en:
+        return '"$gearName" won\'t be included when dialing tones until you enable it again.';
+      case AppLanguage.de:
+        return '„$gearName“ wird beim Einstellen von Sounds nicht berücksichtigt, bis es wieder aktiviert wird.';
+      case AppLanguage.fr:
+        return '« $gearName » ne sera pas inclus dans les réglages tant qu’il ne sera pas réactivé.';
+      case AppLanguage.es:
+        return '"$gearName" no se incluirá al generar tonos hasta que lo vuelvas a activar.';
+      case AppLanguage.sr:
+        return '„$gearName“ neće biti uključena u predloge tona dok je ponovo ne uključiš.';
+    }
+  }
+
+  String get gearUnavailableNoteLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Note (optional)';
+      case AppLanguage.de:
+        return 'Notiz (optional)';
+      case AppLanguage.fr:
+        return 'Note (facultatif)';
+      case AppLanguage.es:
+        return 'Nota (opcional)';
+      case AppLanguage.sr:
+        return 'Napomena (opciono)';
+    }
+  }
+
+  String get gearUnavailableNoteHint {
+    switch (language) {
+      case AppLanguage.en:
+        return 'e.g. In for repair, lent to a friend...';
+      case AppLanguage.de:
+        return 'z. B. In Reparatur, verliehen...';
+      case AppLanguage.fr:
+        return 'ex. En réparation, prêté à un ami...';
+      case AppLanguage.es:
+        return 'ej. En reparación, prestado a un amigo...';
+      case AppLanguage.sr:
+        return 'npr. Na popravci, pozajmio Marku...';
+    }
+  }
+
+  String get disableGearConfirmBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Disable';
+      case AppLanguage.de:
+        return 'Deaktivieren';
+      case AppLanguage.fr:
+        return 'Désactiver';
+      case AppLanguage.es:
+        return 'Desactivar';
+      case AppLanguage.sr:
+        return 'Isključi';
+    }
+  }
+
+  String get editNoteTooltip {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Edit note';
+      case AppLanguage.de:
+        return 'Notiz bearbeiten';
+      case AppLanguage.fr:
+        return 'Modifier la note';
+      case AppLanguage.es:
+        return 'Editar nota';
+      case AppLanguage.sr:
+        return 'Izmeni napomenu';
+    }
+  }
+
+  String get gearAvailableForDialerLabel {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Available for tone dialing';
+      case AppLanguage.de:
+        return 'Für Ton-Finder verfügbar';
+      case AppLanguage.fr:
+        return 'Disponible pour le générateur';
+      case AppLanguage.es:
+        return 'Disponible para generar tonos';
+      case AppLanguage.sr:
+        return 'Dostupno za predlog tona';
+    }
+  }
+
+  String get gearAvailableForDialerSubtitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Disabled gear is excluded from tone queries';
+      case AppLanguage.de:
+        return 'Deaktiviertes Equipment wird bei Anfragen ausgeschlossen';
+      case AppLanguage.fr:
+        return 'Le matériel désactivé est exclu des requêtes';
+      case AppLanguage.es:
+        return 'El equipo desactivado se excluye de las consultas';
+      case AppLanguage.sr:
+        return 'Isključena oprema se ne šalje u upitu za ton';
+    }
+  }
+
+  String gearDisabledCountLabel(int count) {
+    switch (language) {
+      case AppLanguage.en:
+        return '$count disabled';
+      case AppLanguage.de:
+        return '$count deaktiviert';
+      case AppLanguage.fr:
+        return '$count désactivé(s)';
+      case AppLanguage.es:
+        return '$count desactivado(s)';
+      case AppLanguage.sr:
+        return '$count isključeno';
+    }
+  }
+
+  String get allGearDisabledWarning {
+    switch (language) {
+      case AppLanguage.en:
+        return 'All your gear is currently disabled. Re-enable items in "My Gear".';
+      case AppLanguage.de:
+        return 'Dein gesamtes Equipment ist deaktiviert. Aktiviere es wieder unter „Mein Equipment“.';
+      case AppLanguage.fr:
+        return 'Tout votre matériel est désactivé. Réactivez-le dans « Mon matériel ».';
+      case AppLanguage.es:
+        return 'Todo tu equipo está desactivado. Reactívalo en "Mi equipo".';
+      case AppLanguage.sr:
+        return 'Sva oprema je trenutno isključena. Uključi opremu u "Moja oprema".';
+    }
+  }
+
+  String get needSelectedGuitarAndAmpError {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Select at least one active guitar and one amp (or an acoustic instrument) for this query.';
+      case AppLanguage.de:
+        return 'Wähle mindestens eine aktive Gitarre und einen Verstärker (oder ein Akustikinstrument) für diese Anfrage.';
+      case AppLanguage.fr:
+        return 'Sélectionnez au moins une guitare et un ampli actifs (ou un instrument acoustique) pour cette requête.';
+      case AppLanguage.es:
+        return 'Selecciona al menos una guitarra y un amplificador activos (o un instrumento acústico) para esta consulta.';
+      case AppLanguage.sr:
+        return 'Izaberi bar jednu aktivnu gitaru i jedno pojačalo (ili akustični instrument) za ovaj upit.';
+    }
+  }
+
+  String queryGearAllActiveLabel(int count) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'All active gear ($count)';
+      case AppLanguage.de:
+        return 'Gesamtes aktives Equipment ($count)';
+      case AppLanguage.fr:
+        return 'Tout le matériel actif ($count)';
+      case AppLanguage.es:
+        return 'Todo el equipo activo ($count)';
+      case AppLanguage.sr:
+        return 'Sva aktivna oprema ($count)';
+    }
+  }
+
+  String queryGearCustomLabel(int selected, int total) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'For this query: $selected of $total';
+      case AppLanguage.de:
+        return 'Für diese Anfrage: $selected von $total';
+      case AppLanguage.fr:
+        return 'Pour cette requête : $selected sur $total';
+      case AppLanguage.es:
+        return 'Para esta consulta: $selected de $total';
+      case AppLanguage.sr:
+        return 'Za ovaj upit: $selected od $total';
+    }
+  }
+
+  String get queryGearChooseBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Choose';
+      case AppLanguage.de:
+        return 'Wählen';
+      case AppLanguage.fr:
+        return 'Choisir';
+      case AppLanguage.es:
+        return 'Elegir';
+      case AppLanguage.sr:
+        return 'Izaberi';
+    }
+  }
+
+  String get queryGearResetBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Reset';
+      case AppLanguage.de:
+        return 'Reset';
+      case AppLanguage.fr:
+        return 'Réinit.';
+      case AppLanguage.es:
+        return 'Reset';
+      case AppLanguage.sr:
+        return 'Reset';
+    }
+  }
+
+  String get queryGearPickerTitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Gear for this query';
+      case AppLanguage.de:
+        return 'Equipment für diese Anfrage';
+      case AppLanguage.fr:
+        return 'Matériel pour cette requête';
+      case AppLanguage.es:
+        return 'Equipo para esta consulta';
+      case AppLanguage.sr:
+        return 'Oprema za ovaj upit';
+    }
+  }
+
+  String get queryGearPickerSubtitle {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Pick what you have with you right now. Does not change your "My Gear" settings.';
+      case AppLanguage.de:
+        return 'Wähle aus, was du gerade dabei hast. Ändert nicht deine Einstellungen unter „Mein Equipment“.';
+      case AppLanguage.fr:
+        return 'Choisissez ce que vous avez sous la main. Ne modifie pas vos réglages dans « Mon matériel ».';
+      case AppLanguage.es:
+        return 'Elige lo que tienes a mano ahora mismo. No cambia tu configuración en "Mi equipo".';
+      case AppLanguage.sr:
+        return 'Izaberi šta trenutno imaš pri ruci. Ne menja tvoja podešavanja u "Moja oprema".';
+    }
+  }
+
+  String get selectAllBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Select all';
+      case AppLanguage.de:
+        return 'Alle wählen';
+      case AppLanguage.fr:
+        return 'Tout choisir';
+      case AppLanguage.es:
+        return 'Elegir todo';
+      case AppLanguage.sr:
+        return 'Izaberi sve';
+    }
+  }
+
+  String applySelectionBtn(int selected, int total) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Apply selection ($selected/$total)';
+      case AppLanguage.de:
+        return 'Auswahl anwenden ($selected/$total)';
+      case AppLanguage.fr:
+        return 'Appliquer ($selected/$total)';
+      case AppLanguage.es:
+        return 'Aplicar selección ($selected/$total)';
+      case AppLanguage.sr:
+        return 'Primeni izbor ($selected/$total)';
+    }
+  }
+
+  String disabledInMyGearTitle(int count) {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Disabled in "My Gear" ($count)';
+      case AppLanguage.de:
+        return 'In „Mein Equipment“ deaktiviert ($count)';
+      case AppLanguage.fr:
+        return 'Désactivé dans « Mon matériel » ($count)';
+      case AppLanguage.es:
+        return 'Desactivado en "Mi equipo" ($count)';
+      case AppLanguage.sr:
+        return 'Isključeno u "Moja oprema" ($count)';
+    }
+  }
+
+  String get disabledInMyGearHint {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Temporarily disabled gear can only be re-enabled in "My Gear".';
+      case AppLanguage.de:
+        return 'Vorübergehend deaktiviertes Equipment kann nur unter „Mein Equipment“ wieder aktiviert werden.';
+      case AppLanguage.fr:
+        return 'Le matériel désactivé temporairement ne peut être réactivé que dans « Mon matériel ».';
+      case AppLanguage.es:
+        return 'El equipo desactivado temporalmente solo puede reactivarse en "Mi equipo".';
+      case AppLanguage.sr:
+        return 'Privremeno isključenu opremu možeš ponovo uključiti samo u "Moja oprema".';
+    }
+  }
+
+  String get manageInMyGearBtn {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Open My Gear';
+      case AppLanguage.de:
+        return 'Mein Equipment öffnen';
+      case AppLanguage.fr:
+        return 'Ouvrir Mon matériel';
+      case AppLanguage.es:
+        return 'Abrir Mi equipo';
+      case AppLanguage.sr:
+        return 'Otvori Moja oprema';
+    }
+  }
 }

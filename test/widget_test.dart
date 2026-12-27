@@ -1517,5 +1517,280 @@ void main() {
       expect(ampRecs, isNotEmpty);
       expect(ampRecs.first.id, 'amp_boss_katana');
     });
+
+    test('podržava deep-link affiliate wrapper URL ({encodedQuery} i appendUtm: false) bez uticaja na standardne partnere', () {
+      final svc = StorePartnerService.instance;
+      svc.resetForTesting();
+
+      const wrapperJson = '''
+{
+  "schemaVersion": 1,
+  "markets": {
+    "GLOBAL": {
+      "storeName": "Reverb",
+      "searchUrlTemplate": "https://www.awin1.com/cread.php?awinmid=67144&awinaffid=99999&ued=https%3A%2F%2Freverb.com%2Fmarketplace%3Fquery%3D{encodedQuery}",
+      "enabled": true,
+      "appendUtm": false
+    },
+    "EU": {
+      "storeName": "Thomann",
+      "searchUrlTemplate": "https://www.thomann.de/intl/search_dir.html?sw={query}&affid=1234",
+      "enabled": true
+    }
+  }
+}
+''';
+      expect(svc.applyPartnerConfigJson(wrapperJson), isTrue);
+
+      const gearWithSpecial = GearItem(
+        id: 'pdl_test_amp_fx',
+        brand: 'Keeley',
+        name: 'D&M Drive',
+        category: GearCategory.pedal,
+        subType: 'Overdrive',
+        controls: [],
+      );
+
+      final reverbOffer = svc.resolveOfferForGear(
+        gearWithSpecial,
+        placement: 'catalog_browse',
+        deviceCountryCode: 'BR',
+      );
+      expect(reverbOffer, isNotNull);
+      expect(reverbOffer!.url, startsWith('https://www.awin1.com/cread.php?'));
+      // Dvostruko enkodovan upit ostaje unutar ued parametra i nema dodatih utm_* na Awin domenu
+      expect(reverbOffer.url, contains('Keeley%2BD%2526M%2BDrive'));
+      expect(reverbOffer.url, isNot(contains('utm_source')));
+      final parsedWrapper = Uri.parse(reverbOffer.url);
+      expect(
+        parsedWrapper.queryParameters['ued'],
+        'https://reverb.com/marketplace?query=Keeley+D%26M+Drive',
+      );
+
+      // Standardni partner (Thomann) bez appendUtm i dalje normalno dobija UTM i čuva affid
+      final thomannOffer = svc.resolveOfferForGear(
+        gearWithSpecial,
+        placement: 'preset_upgrade',
+        deviceCountryCode: 'DE',
+      );
+      expect(thomannOffer, isNotNull);
+      expect(thomannOffer!.url, contains('affid=1234'));
+      expect(thomannOffer.url, contains('utm_source=rigmaster'));
+      expect(thomannOffer.url, contains('utm_campaign=preset_upgrade'));
+    });
+  });
+
+  group('Gear Availability & Per-Query Selection', () {
+    tearDown(() {
+      ToneEngineService.debugLlmTransport = null;
+      ToneEngineService.clearLlmCache();
+      I18nService.instance.currentLanguage.value = AppLanguage.sr;
+    });
+
+    test('GearItem čuva isEnabled i unavailableNote kroz JSON i backup uz kompatibilnost sa starim JSON-om', () {
+      final strat = kBuiltInGearCatalog
+          .firstWhere((g) => g.id == 'gtr_fender_strat_sss');
+
+      // Legacy JSON bez novih polja podrazumeva isEnabled: true i praznu napomenu
+      final legacyJson = Map<String, dynamic>.from(strat.toJson())
+        ..remove('isEnabled')
+        ..remove('unavailableNote');
+      final fromLegacy = GearItem.fromJson(legacyJson);
+      expect(fromLegacy.isEnabled, isTrue);
+      expect(fromLegacy.unavailableNote, isEmpty);
+
+      // Novi format čuva isEnabled: false i korisničku napomenu kroz backup round-trip
+      final disabledStrat = strat.copyWith(
+        isEnabled: false,
+        unavailableNote: 'Na popravci',
+      );
+      final backup = StorageService.exportBackupJson(
+        gear: [disabledStrat],
+        presets: const [],
+      );
+      final parsed = StorageService.parseBackupJson(backup);
+      expect(parsed.gear.length, 1);
+      expect(parsed.gear.first.isEnabled, isFalse);
+      expect(parsed.gear.first.unavailableNote, 'Na popravci');
+    });
+
+    test('ToneEngineService.generatePreset isključuje disablovanu opremu iz upita', () async {
+      ToneEngineService.clearLlmCache();
+      final engine = ToneEngineService();
+      final starter = defaultStarterGear();
+      final stratDisabled = starter.map((g) {
+        if (g.id == 'gtr_fender_strat_sss') {
+          return g.copyWith(isEnabled: false, unavailableNote: 'Pozajmio Marku');
+        }
+        return g;
+      }).toList();
+
+      String? capturedPrompt;
+      ToneEngineService.debugLlmTransport = (prompt) async {
+        capturedPrompt = prompt;
+        return null; // fallback na lokalni algoritam posle provere prompta
+      };
+
+      final preset = await engine.generatePreset(
+        songQuery: 'Pink Floyd - Comfortably Numb',
+        availableGear: stratDisabled,
+      );
+
+      expect(capturedPrompt, isNotNull);
+      expect(capturedPrompt, isNot(contains('gtr_fender_strat_sss')));
+      expect(preset.sections.first.guitarSetup.gearId, isNot('gtr_fender_strat_sss'));
+    });
+
+    testWidgets('My Gear omogućava privremeno isključivanje sa napomenom i vraćanje jednim klikom', (tester) async {
+      I18nService.instance.currentLanguage.value = AppLanguage.sr;
+      final starter = defaultStarterGear();
+      SharedPreferences.setMockInitialValues({
+        'rig_master_user_gear_v2':
+            jsonEncode(starter.map((g) => g.toJson()).toList()),
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRigTheme(),
+          home: const HomeScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Prelaz na Moja oprema tab
+      await tester.tap(find.text('Moja oprema'));
+      await tester.pumpAndSettle();
+
+      // Klik na dugme za privremeno isključivanje Stratocastera
+      final toggleKey = find.byKey(const Key('gear_toggle_gtr_fender_strat_sss'));
+      expect(toggleKey, findsOneWidget);
+      await tester.tap(toggleKey);
+      await tester.pumpAndSettle();
+
+      // Unos slobodne napomene u dijalogu i potvrda
+      await tester.enterText(
+        find.byKey(const Key('disable_gear_note_field')),
+        'Na popravci kod majstora',
+      );
+      await tester.tap(find.byKey(const Key('disable_gear_confirm_btn')));
+      await tester.pumpAndSettle();
+
+      final totalGuitars =
+          starter.where((g) => g.category == GearCategory.guitar).length;
+      // Kartica prikazuje status i napomenu, a sekcija pokazuje (N-1)/N
+      expect(find.textContaining('Na popravci kod majstora'), findsOneWidget);
+      expect(
+        find.textContaining('(${totalGuitars - 1}/$totalGuitars)'),
+        findsOneWidget,
+      );
+
+      // Na Home tabu se vidi indikator "1 isključeno"
+      await tester.tap(find.text('Predlog tona'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 isključeno'), findsOneWidget);
+
+      // Povratak na Moja oprema i vraćanje jednim klikom
+      await tester.tap(find.text('Moja oprema'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('gear_enable_btn_gtr_fender_strat_sss')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Na popravci kod majstora'), findsNothing);
+    });
+
+    testWidgets('Dial Tone picker bira podskup aktivne opreme, ne dozvoljava jednokratno uključivanje disablovane i šalje samo izabranu opremu', (tester) async {
+      I18nService.instance.currentLanguage.value = AppLanguage.sr;
+      ToneEngineService.clearLlmCache();
+
+      final starter = defaultStarterGear().map((g) {
+        if (g.id == 'pdl_boss_ds1') {
+          return g.copyWith(isEnabled: false, unavailableNote: 'Pozajmio Marku');
+        }
+        return g;
+      }).toList();
+
+      SharedPreferences.setMockInitialValues({
+        'rig_master_user_gear_v2':
+            jsonEncode(starter.map((g) => g.toJson()).toList()),
+      });
+
+      String? capturedPrompt;
+      ToneEngineService.debugLlmTransport = (prompt) async {
+        capturedPrompt = prompt;
+        return null;
+      };
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRigTheme(),
+          home: const HomeScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Podrazumevano prikazuje neupadljivi red sa svom aktivnom opremom
+      final selectorBar = find.byKey(const Key('query_gear_selector_bar'));
+      expect(selectorBar, findsOneWidget);
+      expect(find.textContaining('Sva aktivna oprema'), findsOneWidget);
+
+      // Otvaranje picker-a za ovaj upit
+      await tester.tap(selectorBar);
+      await tester.pumpAndSettle();
+
+      // Disablovana pedala NEMA checkbox (ne može jednokratno da se uključi)
+      expect(find.byKey(const Key('query_gear_option_pdl_boss_ds1')), findsNothing);
+
+      // Isključujemo Stratocaster samo za ovaj upit (na vrhu liste je)
+      await tester.tap(find.byKey(const Key('query_gear_option_gtr_fender_strat_sss')));
+      await tester.pumpAndSettle();
+
+      // Skrolujemo naniže da proverimo read-only sekciju za disablovanu opremu
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('query_gear_disabled_section')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.byKey(const Key('query_gear_disabled_section')), findsOneWidget);
+      expect(find.text('Pozajmio Marku'), findsOneWidget);
+
+      // Primena izbora
+      await tester.tap(find.byKey(const Key('query_gear_apply_btn')));
+      await tester.pumpAndSettle();
+
+      // Red sada pokazuje sužen izbor i Reset dugme
+      expect(find.textContaining('Za ovaj upit:'), findsOneWidget);
+      expect(find.byKey(const Key('query_gear_reset_btn')), findsOneWidget);
+
+      // Slanje upita za pesmu -> šalje se samo izabrana aktivna oprema (bez Stratocastera i bez disablovanog DS-1)
+      await tester.enterText(
+        find.byType(TextField).first,
+        'Pink Floyd - Comfortably Numb',
+      );
+      await tester.pump();
+      await tester.tap(find.byType(FilledButton).first);
+      await tester.pumpAndSettle();
+
+      expect(capturedPrompt, isNotNull);
+      expect(capturedPrompt, isNot(contains('gtr_fender_strat_sss')));
+      expect(capturedPrompt, isNot(contains('pdl_boss_ds1')));
+      expect(capturedPrompt, contains('gtr_kramer_assault_fr'));
+    });
+
+    test('I18nService obezbeđuje sve nove prevode za dostupnost opreme na svih 5 jezika', () {
+      final i18n = I18nService.instance;
+      for (final lang in AppLanguage.values) {
+        i18n.currentLanguage.value = lang;
+        expect(i18n.gearDisabledBadge, isNotEmpty);
+        expect(i18n.disableGearDialogTitle, isNotEmpty);
+        expect(i18n.disableGearDialogMessage('Test'), contains('Test'));
+        expect(i18n.gearUnavailableNoteLabel, isNotEmpty);
+        expect(i18n.gearUnavailableNoteHint, isNotEmpty);
+        expect(i18n.queryGearAllActiveLabel(5), contains('5'));
+        expect(i18n.queryGearCustomLabel(2, 5), contains('2'));
+        expect(i18n.applySelectionBtn(2, 5), contains('2'));
+        expect(i18n.disabledInMyGearTitle(1), contains('1'));
+        expect(i18n.disabledInMyGearHint, isNotEmpty);
+      }
+    });
   });
 }

@@ -37,8 +37,30 @@ class _HomeScreenState extends State<HomeScreen> {
   PlayingEnvironment _environment = PlayingEnvironment.bedroom;
 
   List<GearItem> _userGear = [];
+  Set<String> _sessionExcludedGearIds = {};
   List<SongRigPreset> _savedPresets = [];
   List<RigSetlist> _setlists = [];
+
+  List<GearItem> get _enabledGear =>
+      _userGear.where((g) => g.isEnabled).toList();
+
+  List<GearItem> get _disabledGear =>
+      _userGear.where((g) => !g.isEnabled).toList();
+
+  List<GearItem> get _effectiveQueryGear => _enabledGear
+      .where((g) => !_sessionExcludedGearIds.contains(g.id))
+      .toList();
+
+  bool get _hasCustomSessionSelection =>
+      _enabledGear.any((g) => _sessionExcludedGearIds.contains(g.id));
+
+  Set<String> _prunedSessionExclusions(List<GearItem> gear) {
+    final enabledIds =
+        gear.where((g) => g.isEnabled).map((g) => g.id).toSet();
+    return _sessionExcludedGearIds
+        .where((id) => enabledIds.contains(id))
+        .toSet();
+  }
 
   static const List<String> _quickSongs = [
     'Pink Floyd - Comfortably Numb',
@@ -95,13 +117,19 @@ class _HomeScreenState extends State<HomeScreen> {
     if (idx == -1) return;
     final updated = List<GearItem>.from(_userGear);
     updated[idx] = item;
-    setState(() => _userGear = updated);
+    setState(() {
+      _userGear = updated;
+      _sessionExcludedGearIds = _prunedSessionExclusions(updated);
+    });
     await _storage.saveUserGear(updated);
   }
 
   Future<void> _removeGear(String id) async {
     final updated = _userGear.where((g) => g.id != id).toList();
-    setState(() => _userGear = updated);
+    setState(() {
+      _userGear = updated;
+      _sessionExcludedGearIds = _prunedSessionExclusions(updated);
+    });
     await _storage.saveUserGear(updated);
   }
 
@@ -257,6 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ) async {
     setState(() {
       _userGear = gear;
+      _sessionExcludedGearIds = {};
       _savedPresets = presets;
       if (presets.length <= 4 && _savedPresetsQuery.isNotEmpty) {
         _savedSearchController.clear();
@@ -338,11 +367,30 @@ class _HomeScreenState extends State<HomeScreen> {
       _songController.text = overrideQuery;
     }
 
-    final guitars = _userGear.where((g) => g.category == GearCategory.guitar).toList();
-    final amps = _userGear.where((g) => g.category == GearCategory.amp).toList();
-    final hasUnpluggedInst = guitars.any(ToneEngineService.isUnpluggedCapableInstrument);
-    if (guitars.isEmpty || (amps.isEmpty && !hasUnpluggedInst)) {
+    if (_userGear.isEmpty) {
       setState(() => _errorText = i18n.addGuitarAndAmpFirst);
+      return;
+    }
+
+    final enabledGear = _enabledGear;
+    if (enabledGear.isEmpty) {
+      setState(() => _errorText = i18n.allGearDisabledWarning);
+      return;
+    }
+
+    final queryGear = _effectiveQueryGear;
+    final guitars =
+        queryGear.where((g) => g.category == GearCategory.guitar).toList();
+    final amps =
+        queryGear.where((g) => g.category == GearCategory.amp).toList();
+    final hasUnpluggedInst =
+        guitars.any(ToneEngineService.isUnpluggedCapableInstrument);
+    if (guitars.isEmpty || (amps.isEmpty && !hasUnpluggedInst)) {
+      setState(() {
+        _errorText = (_disabledGear.isNotEmpty || _hasCustomSessionSelection)
+            ? i18n.needSelectedGuitarAndAmpError
+            : i18n.addGuitarAndAmpFirst;
+      });
       return;
     }
 
@@ -355,7 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final preset = await _toneEngine.generatePreset(
         songQuery: query,
-        availableGear: _userGear,
+        availableGear: queryGear,
         environment: _environment,
         language: I18nService.instance.language,
       );
@@ -664,14 +712,50 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _openQueryGearPicker() async {
+    final enabled = _enabledGear;
+    if (enabled.isEmpty) {
+      setState(() => _tabIndex = 1);
+      return;
+    }
+
+    final result = await showModalBottomSheet<Set<String>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RigColors.bgPrimary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) => _QueryGearPickerBottomSheet(
+        enabledGear: enabled,
+        disabledGear: _disabledGear,
+        initialExcludedIds: _sessionExcludedGearIds,
+        onOpenMyGear: () {
+          Navigator.of(sheetCtx).pop();
+          setState(() => _tabIndex = 1);
+        },
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _sessionExcludedGearIds = result;
+        _errorText = null;
+      });
+    }
+  }
+
   Widget _buildToneFinderTab() {
     final i18n = I18nService.instance;
+    final enabledGear = _enabledGear;
+    final disabledGear = _disabledGear;
+    final effectiveGear = _effectiveQueryGear;
+    final hasCustomSelection = _hasCustomSessionSelection;
     final guitarsCount =
-        _userGear.where((g) => g.category == GearCategory.guitar).length;
+        enabledGear.where((g) => g.category == GearCategory.guitar).length;
     final ampsCount =
-        _userGear.where((g) => g.category == GearCategory.amp).length;
+        enabledGear.where((g) => g.category == GearCategory.amp).length;
     final pedalsCount =
-        _userGear.where((g) => g.category == GearCategory.pedal).length;
+        enabledGear.where((g) => g.category == GearCategory.pedal).length;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
@@ -703,25 +787,57 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      Text(
-                        '$guitarsCount • $ampsCount • $pedalsCount',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: RigColors.textPrimary,
-                        ),
+                      Row(
+                        children: [
+                          Text(
+                            '$guitarsCount • $ampsCount • $pedalsCount',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: RigColors.textPrimary,
+                            ),
+                          ),
+                          if (disabledGear.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: RigColors.amber.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: RigColors.amber.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Text(
+                                i18n.gearDisabledCountLabel(disabledGear.length),
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: RigColors.amberLight,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 3),
                       Text(
                         _userGear.isEmpty
                             ? i18n.noGearWarning
-                            : _userGear.map((g) => g.name).take(4).join(', ') +
-                                (_userGear.length > 4 ? '...' : ''),
-                        maxLines: _userGear.isEmpty ? 2 : 1,
+                            : enabledGear.isEmpty
+                                ? i18n.allGearDisabledWarning
+                                : enabledGear.map((g) => g.name).take(4).join(', ') +
+                                    (enabledGear.length > 4 ? '...' : ''),
+                        maxLines: enabledGear.isEmpty ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
-                          color: _userGear.isEmpty ? RigColors.amber : RigColors.textMuted,
+                          color: enabledGear.isEmpty
+                              ? RigColors.amber
+                              : RigColors.textMuted,
                         ),
                       ),
                     ],
@@ -983,6 +1099,132 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }).toList(),
               ),
+              if (enabledGear.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                InkWell(
+                  key: const Key('query_gear_selector_bar'),
+                  borderRadius: BorderRadius.circular(11),
+                  onTap: _generating ? null : _openQueryGearPicker,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: hasCustomSelection
+                          ? RigColors.amber.withValues(alpha: 0.10)
+                          : RigColors.bgSurface,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(
+                        color: hasCustomSelection
+                            ? RigColors.amber.withValues(alpha: 0.55)
+                            : RigColors.borderSubtle,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.listChecks,
+                          size: 14,
+                          color: hasCustomSelection
+                              ? RigColors.amberLight
+                              : RigColors.textMuted,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                hasCustomSelection
+                                    ? i18n.queryGearCustomLabel(
+                                        effectiveGear.length,
+                                        enabledGear.length,
+                                      )
+                                    : i18n.queryGearAllActiveLabel(
+                                        enabledGear.length,
+                                      ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: hasCustomSelection
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: hasCustomSelection
+                                      ? RigColors.amberLight
+                                      : RigColors.textSecondary,
+                                ),
+                              ),
+                              if (hasCustomSelection) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  effectiveGear
+                                          .map((g) => g.name)
+                                          .take(3)
+                                          .join(', ') +
+                                      (effectiveGear.length > 3 ? '...' : ''),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: RigColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (hasCustomSelection) ...[
+                          const SizedBox(width: 6),
+                          InkWell(
+                            key: const Key('query_gear_reset_btn'),
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: _generating
+                                ? null
+                                : () => setState(() {
+                                      _sessionExcludedGearIds = {};
+                                      _errorText = null;
+                                    }),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
+                              child: Text(
+                                i18n.queryGearResetBtn,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: RigColors.amberLight,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ] else ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            i18n.queryGearChooseBtn,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: RigColors.textMuted,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 2),
+                        Icon(
+                          LucideIcons.chevronRight,
+                          size: 14,
+                          color: hasCustomSelection
+                              ? RigColors.amberLight
+                              : RigColors.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
@@ -1952,6 +2194,430 @@ class _SetlistEditorSheetState extends State<_SetlistEditorSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _QueryGearPickerBottomSheet extends StatefulWidget {
+  const _QueryGearPickerBottomSheet({
+    required this.enabledGear,
+    required this.disabledGear,
+    required this.initialExcludedIds,
+    required this.onOpenMyGear,
+  });
+
+  final List<GearItem> enabledGear;
+  final List<GearItem> disabledGear;
+  final Set<String> initialExcludedIds;
+  final VoidCallback onOpenMyGear;
+
+  @override
+  State<_QueryGearPickerBottomSheet> createState() =>
+      _QueryGearPickerBottomSheetState();
+}
+
+class _QueryGearPickerBottomSheetState
+    extends State<_QueryGearPickerBottomSheet> {
+  late Set<String> _excludedIds;
+
+  @override
+  void initState() {
+    super.initState();
+    _excludedIds = Set<String>.from(widget.initialExcludedIds);
+  }
+
+  List<GearItem> get _selectedGear => widget.enabledGear
+      .where((g) => !_excludedIds.contains(g.id))
+      .toList();
+
+  bool get _isSelectionValid {
+    final selected = _selectedGear;
+    final guitars =
+        selected.where((g) => g.category == GearCategory.guitar).toList();
+    final amps = selected.where((g) => g.category == GearCategory.amp).toList();
+    final hasUnplugged =
+        guitars.any(ToneEngineService.isUnpluggedCapableInstrument);
+    return guitars.isNotEmpty && (amps.isNotEmpty || hasUnplugged);
+  }
+
+  void _toggleItem(String id) {
+    setState(() {
+      if (_excludedIds.contains(id)) {
+        _excludedIds.remove(id);
+      } else {
+        _excludedIds.add(id);
+      }
+    });
+  }
+
+  void _selectAll() {
+    setState(() => _excludedIds.clear());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i18n = I18nService.instance;
+    final selectedCount = _selectedGear.length;
+    final totalEnabled = widget.enabledGear.length;
+    final isValid = _isSelectionValid;
+
+    final guitars = widget.enabledGear
+        .where((g) => g.category == GearCategory.guitar)
+        .toList();
+    final amps = widget.enabledGear
+        .where((g) => g.category == GearCategory.amp)
+        .toList();
+    final pedals = widget.enabledGear
+        .where((g) => g.category == GearCategory.pedal)
+        .toList();
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.78,
+      minChildSize: 0.45,
+      maxChildSize: 0.92,
+      builder: (context, scrollController) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: RigColors.border,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        i18n.queryGearPickerTitle,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: RigColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (_excludedIds.isNotEmpty)
+                      TextButton(
+                        key: const Key('query_gear_select_all_btn'),
+                        onPressed: _selectAll,
+                        child: Text(
+                          i18n.selectAllBtn,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: RigColors.amberLight,
+                          ),
+                        ),
+                      ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(LucideIcons.x, size: 20),
+                    ),
+                  ],
+                ),
+                Text(
+                  i18n.queryGearPickerSubtitle,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: RigColors.textSecondary,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: ListView(
+                    controller: scrollController,
+                    children: [
+                      if (guitars.isNotEmpty)
+                        _buildSelectableSection(
+                          label: i18n.categoryGuitars,
+                          items: guitars,
+                          accentColor: RigColors.guitarCyan,
+                          icon: LucideIcons.guitar,
+                        ),
+                      if (amps.isNotEmpty)
+                        _buildSelectableSection(
+                          label: i18n.categoryAmps,
+                          items: amps,
+                          accentColor: RigColors.ampGold,
+                          icon: LucideIcons.speaker,
+                        ),
+                      if (pedals.isNotEmpty)
+                        _buildSelectableSection(
+                          label: i18n.categoryPedals,
+                          items: pedals,
+                          accentColor: RigColors.pedalCrimson,
+                          icon: LucideIcons.slidersVertical,
+                        ),
+                      if (widget.disabledGear.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          key: const Key('query_gear_disabled_section'),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: RigColors.bgSurface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: RigColors.borderSubtle),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    LucideIcons.powerOff,
+                                    size: 14,
+                                    color: RigColors.textMuted,
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: Text(
+                                      i18n.disabledInMyGearTitle(
+                                        widget.disabledGear.length,
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: RigColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                i18n.disabledInMyGearHint,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: RigColors.textMuted,
+                                  height: 1.3,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              ...widget.disabledGear.map((item) {
+                                final note = item.unavailableNote.trim();
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Padding(
+                                        padding: EdgeInsets.only(top: 2),
+                                        child: Icon(
+                                          LucideIcons.lock,
+                                          size: 12,
+                                          color: RigColors.textMuted,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.localizedFullName(
+                                                i18n.language,
+                                              ),
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: RigColors.textMuted,
+                                              ),
+                                            ),
+                                            if (note.isNotEmpty)
+                                              Text(
+                                                note,
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: RigColors.amberLight,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  key: const Key('query_gear_open_garage_btn'),
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: const Size(0, 32),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: widget.onOpenMyGear,
+                                  icon: const Icon(
+                                    LucideIcons.arrowRight,
+                                    size: 14,
+                                    color: RigColors.amberLight,
+                                  ),
+                                  label: Text(
+                                    i18n.manageInMyGearBtn,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: RigColors.amberLight,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                ),
+                if (!isValid) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      i18n.needSelectedGuitarAndAmpError,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: RigColors.ledRed,
+                      ),
+                    ),
+                  ),
+                ],
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton(
+                    key: const Key('query_gear_apply_btn'),
+                    onPressed: isValid
+                        ? () => Navigator.of(context).pop(_excludedIds)
+                        : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: RigColors.amber,
+                      foregroundColor: const Color(0xFF111318),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      i18n.applySelectionBtn(selectedCount, totalEnabled),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSelectableSection({
+    required String label,
+    required List<GearItem> items,
+    required Color accentColor,
+    required IconData icon,
+  }) {
+    final i18n = I18nService.instance;
+    final selectedInCat =
+        items.where((g) => !_excludedIds.contains(g.id)).length;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 15, color: accentColor),
+              const SizedBox(width: 7),
+              Text(
+                '${label.toUpperCase()} ($selectedInCat/${items.length})',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: RigColors.textSecondary,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...items.map((item) {
+            final selected = !_excludedIds.contains(item.id);
+            return Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              decoration: BoxDecoration(
+                color: selected
+                    ? RigColors.bgCard
+                    : RigColors.bgSurface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: selected
+                      ? accentColor.withValues(alpha: 0.45)
+                      : RigColors.borderSubtle,
+                ),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+                clipBehavior: Clip.antiAlias,
+                child: CheckboxListTile(
+                  key: Key('query_gear_option_${item.id}'),
+                  dense: true,
+                  value: selected,
+                  activeColor: RigColors.amber,
+                  checkColor: const Color(0xFF111318),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  onChanged: (_) => _toggleItem(item.id),
+                  title: Text(
+                    item.localizedFullName(i18n.language),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: selected
+                          ? RigColors.textPrimary
+                          : RigColors.textMuted,
+                    ),
+                  ),
+                  subtitle: Text(
+                    item.localizedSubType(i18n.language),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: selected
+                          ? accentColor
+                          : RigColors.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }
