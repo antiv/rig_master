@@ -136,8 +136,9 @@ class ToneEngineService {
     required String songQuery,
     required List<GearItem> availableGear,
     PlayingEnvironment environment = PlayingEnvironment.bedroom,
-    AppLanguage language = AppLanguage.sr,
+    AppLanguage? language,
   }) async {
+    final effectiveLanguage = language ?? I18nService.instance.language;
     final enabledGear = availableGear.where((g) => g.isEnabled).toList();
     final guitars =
         enabledGear.where((g) => g.category == GearCategory.guitar).toList();
@@ -153,7 +154,7 @@ class ToneEngineService {
 
     if (guitars.isEmpty || amps.isEmpty) {
       throw Exception(
-        'Dodaj bar jednu gitaru i jedno pojačalo u "Moja oprema" pre traženja tona.',
+        I18nService.instance.addGuitarAndAmpFirstFor(effectiveLanguage),
       );
     }
 
@@ -163,7 +164,7 @@ class ToneEngineService {
       amps: amps,
       pedals: pedals,
       environment: environment,
-      language: language,
+      language: effectiveLanguage,
     );
     if (aiPreset != null) return aiPreset;
 
@@ -1940,7 +1941,7 @@ gear: $serializedGear''';
   }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
-      throw Exception('Unesi naziv marke i modela (npr. Kramer Assault FR).');
+      throw Exception(I18nService.instance.enterBrandAndModelError);
     }
 
     final contextInfo = [

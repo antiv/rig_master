@@ -360,7 +360,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final i18n = I18nService.instance;
     final query = (overrideQuery ?? _songController.text).trim();
     if (query.isEmpty) {
-      setState(() => _errorText = 'Unesi naziv pesme, izvođača ili željeni stil zvuka.');
+      setState(() => _errorText = i18n.enterSongOrArtistError);
       return;
     }
     if (overrideQuery != null) {

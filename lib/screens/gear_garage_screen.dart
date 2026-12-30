@@ -1450,10 +1450,8 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
         '${_brandCtrl.text.trim()} ${_nameCtrl.text.trim()}'.trim();
     if (q.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Upiši naziv marke ili modela (npr. Musima Euro Classic ili Kramer Assault) pa klikni na AI Prepoznaj.',
-          ),
+        SnackBar(
+          content: Text(I18nService.instance.enterBrandOrModelForAiHint),
         ),
       );
       return;
@@ -2769,7 +2767,9 @@ class _AddGearBottomSheetState extends State<_AddGearBottomSheet> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${customItem.fullName} je uspešno dodat u opremu!'),
+        content: Text(
+          I18nService.instance.gearAddedNotification(customItem.fullName),
+        ),
         backgroundColor: RigColors.bgCard,
       ),
     );

@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -60,21 +62,57 @@ class I18nService {
 
   static const _prefKey = 'rig_master_app_language_v1';
   final ValueNotifier<AppLanguage> currentLanguage =
-      ValueNotifier<AppLanguage>(AppLanguage.sr);
+      ValueNotifier<AppLanguage>(AppLanguage.en);
 
   AppLanguage get language => currentLanguage.value;
 
-  Future<void> init() async {
+  /// Određuje podrazumevani jezik aplikacije iz liste sistemskih lokaliteta uređaja.
+  /// Ex-YU jezici (`sr`, `hr`, `bs`, `cnr`, `sh`) mapiraju se na srpski, podržani jezici
+  /// (`en`, `de`, `fr`, `es`) direktno, a svi ostali na engleski (`AppLanguage.en`).
+  static AppLanguage detectFromLocales(List<ui.Locale> locales) {
+    for (final locale in locales) {
+      final code = locale.languageCode.toLowerCase();
+      switch (code) {
+        case 'sr':
+        case 'hr':
+        case 'bs':
+        case 'cnr':
+        case 'sh':
+          return AppLanguage.sr;
+        case 'en':
+          return AppLanguage.en;
+        case 'de':
+          return AppLanguage.de;
+        case 'fr':
+          return AppLanguage.fr;
+        case 'es':
+          return AppLanguage.es;
+      }
+    }
+    return AppLanguage.en;
+  }
+
+  /// Vraća podrazumevani jezik na osnovu trenutnih sistemskih podešavanja uređaja.
+  static AppLanguage detectDeviceLanguage({List<ui.Locale>? locales}) {
+    final candidates = locales ??
+        (ui.PlatformDispatcher.instance.locales.isNotEmpty
+            ? ui.PlatformDispatcher.instance.locales
+            : [ui.PlatformDispatcher.instance.locale]);
+    return detectFromLocales(candidates);
+  }
+
+  Future<void> init({List<ui.Locale>? deviceLocales}) async {
     final prefs = await SharedPreferences.getInstance();
     final savedCode = prefs.getString(_prefKey);
     if (savedCode != null) {
       for (final l in AppLanguage.values) {
         if (l.code == savedCode) {
           currentLanguage.value = l;
-          break;
+          return;
         }
       }
     }
+    currentLanguage.value = detectDeviceLanguage(locales: deviceLocales);
   }
 
   Future<void> setLanguage(AppLanguage lang) async {
@@ -1188,8 +1226,10 @@ class I18nService {
   }
 
   // Onboarding & Empty States
-  String get addGuitarAndAmpFirst {
-    switch (language) {
+  String get addGuitarAndAmpFirst => addGuitarAndAmpFirstFor(language);
+
+  String addGuitarAndAmpFirstFor(AppLanguage lang) {
+    switch (lang) {
       case AppLanguage.en:
         return 'Add at least one guitar and one amplifier in Garage before searching for tones.';
       case AppLanguage.de:
@@ -4754,6 +4794,66 @@ class I18nService {
         return 'Abrir Mi equipo';
       case AppLanguage.sr:
         return 'Otvori Moja oprema';
+    }
+  }
+
+  String get enterSongOrArtistError {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Enter a song title, artist, or desired tone style.';
+      case AppLanguage.de:
+        return 'Gib einen Songtitel, Künstler oder gewünschten Sound-Stil ein.';
+      case AppLanguage.fr:
+        return 'Saisissez un titre de chanson, un artiste ou un style de son.';
+      case AppLanguage.es:
+        return 'Introduce el nombre de una canción, artista o estilo de tono.';
+      case AppLanguage.sr:
+        return 'Unesi naziv pesme, izvođača ili željeni stil zvuka.';
+    }
+  }
+
+  String get enterBrandAndModelError {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Enter a brand and model name (e.g. Kramer Assault FR).';
+      case AppLanguage.de:
+        return 'Gib Marke und Modell ein (z.B. Kramer Assault FR).';
+      case AppLanguage.fr:
+        return 'Saisissez une marque et un modèle (ex. Kramer Assault FR).';
+      case AppLanguage.es:
+        return 'Introduce una marca y un modelo (ej. Kramer Assault FR).';
+      case AppLanguage.sr:
+        return 'Unesi naziv marke i modela (npr. Kramer Assault FR).';
+    }
+  }
+
+  String get enterBrandOrModelForAiHint {
+    switch (language) {
+      case AppLanguage.en:
+        return 'Enter a brand or model name (e.g. Musima Euro Classic or Kramer Assault) and tap AI Identify.';
+      case AppLanguage.de:
+        return 'Gib eine Marke oder ein Modell ein (z.B. Musima Euro Classic oder Kramer Assault) und tippe auf KI-Erkennung.';
+      case AppLanguage.fr:
+        return 'Saisissez une marque ou un modèle (ex. Musima Euro Classic ou Kramer Assault), puis appuyez sur Identifier par IA.';
+      case AppLanguage.es:
+        return 'Introduce una marca o modelo (ej. Musima Euro Classic o Kramer Assault) y pulsa Identificar con IA.';
+      case AppLanguage.sr:
+        return 'Upiši naziv marke ili modela (npr. Musima Euro Classic ili Kramer Assault) pa klikni na AI Prepoznaj.';
+    }
+  }
+
+  String gearAddedNotification(String gearName) {
+    switch (language) {
+      case AppLanguage.en:
+        return '$gearName was successfully added to your gear!';
+      case AppLanguage.de:
+        return '$gearName wurde erfolgreich zu deinem Equipment hinzugefügt!';
+      case AppLanguage.fr:
+        return '$gearName a bien été ajouté à votre matériel !';
+      case AppLanguage.es:
+        return '¡$gearName se añadió correctamente a tu equipo!';
+      case AppLanguage.sr:
+        return '$gearName je uspešno dodat u opremu!';
     }
   }
 }

@@ -1792,5 +1792,74 @@ void main() {
         expect(i18n.disabledInMyGearHint, isNotEmpty);
       }
     });
+
+    test('I18nService.detectFromLocales pravilno prepoznaje sistemski jezik uz EN fallback', () {
+      expect(I18nService.detectFromLocales([const Locale('en', 'US')]), AppLanguage.en);
+      expect(I18nService.detectFromLocales([const Locale('en', 'US'), const Locale('sr', 'RS')]), AppLanguage.en);
+      expect(I18nService.detectFromLocales([const Locale('sr', 'RS')]), AppLanguage.sr);
+      expect(I18nService.detectFromLocales([const Locale('hr', 'HR')]), AppLanguage.sr);
+      expect(I18nService.detectFromLocales([const Locale('bs', 'BA')]), AppLanguage.sr);
+      expect(I18nService.detectFromLocales([const Locale('de', 'DE')]), AppLanguage.de);
+      expect(I18nService.detectFromLocales([const Locale('fr', 'FR')]), AppLanguage.fr);
+      expect(I18nService.detectFromLocales([const Locale('es', 'ES')]), AppLanguage.es);
+      expect(I18nService.detectFromLocales([const Locale('ja', 'JP')]), AppLanguage.en);
+      expect(I18nService.detectFromLocales([const Locale('it', 'IT'), const Locale('de', 'DE')]), AppLanguage.de);
+      expect(I18nService.detectFromLocales(const []), AppLanguage.en);
+    });
+
+    test('I18nService.init koristi sistemski jezik na svežoj instalaciji i poštuje sačuvani izbor', () async {
+      final i18n = I18nService.instance;
+
+      // Sveža instalacija: nema sačuvanog jezika -> detektuje sistemski
+      SharedPreferences.setMockInitialValues({});
+      await i18n.init(deviceLocales: [const Locale('en', 'US')]);
+      expect(i18n.language, AppLanguage.en);
+
+      await i18n.init(deviceLocales: [const Locale('de', 'AT')]);
+      expect(i18n.language, AppLanguage.de);
+
+      await i18n.init(deviceLocales: [const Locale('sr', 'RS')]);
+      expect(i18n.language, AppLanguage.sr);
+
+      await i18n.init(deviceLocales: [const Locale('pt', 'BR')]);
+      expect(i18n.language, AppLanguage.en);
+
+      // Korisnik je eksplicitno izabrao jezik -> ima prednost nad sistemskim
+      await i18n.setLanguage(AppLanguage.fr);
+      await i18n.init(deviceLocales: [const Locale('en', 'US')]);
+      expect(i18n.language, AppLanguage.fr);
+    });
+
+    test('I18nService lokalizuje sve poruke grešaka i notifikacija na svih 5 jezika', () async {
+      final i18n = I18nService.instance;
+      for (final lang in AppLanguage.values) {
+        i18n.currentLanguage.value = lang;
+        expect(i18n.enterSongOrArtistError, isNotEmpty);
+        expect(i18n.enterBrandAndModelError, isNotEmpty);
+        expect(i18n.enterBrandOrModelForAiHint, isNotEmpty);
+        expect(i18n.gearAddedNotification('Fender Strat'), contains('Fender Strat'));
+        expect(i18n.addGuitarAndAmpFirstFor(lang), isNotEmpty);
+      }
+
+      // ToneEngineService baca lokalizovanu grešku kad nedostaje oprema ili upit
+      i18n.currentLanguage.value = AppLanguage.en;
+      final testEngine = ToneEngineService();
+      await expectLater(
+        testEngine.generatePreset(
+          songQuery: 'AC/DC - Back in Black',
+          availableGear: const [],
+          language: AppLanguage.en,
+        ),
+        throwsA(
+          predicate((e) => e.toString().contains('Add at least one guitar')),
+        ),
+      );
+      await expectLater(
+        testEngine.identifyGearSpecs(query: '   ', category: GearCategory.guitar),
+        throwsA(
+          predicate((e) => e.toString().contains('Enter a brand and model name')),
+        ),
+      );
+    });
   });
 }
